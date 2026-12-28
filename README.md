@@ -145,4 +145,4 @@ This is proprietary software. It may not be copied, changed, shared or used with
 Designed and built by **[BTechWaleTech](https://btechwaletech.in/)**.
 
 - **Santosh** ([@Santoshsharm07](https://github.com/Santoshsharm07))
-- **Ankur**
+- **Ankur** ([@ankurO7](https://github.com/ankurO7))
