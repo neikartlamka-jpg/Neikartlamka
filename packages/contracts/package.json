@@ -1,0 +1,26 @@
+{
+  "name": "@toumun/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "oRPC contracts \u2014 the single source of truth for every API input and output.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts",
+    "./constants": "./src/constants.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@orpc/contract": "1.17.4",
+    "@toumun/domain": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@toumun/config": "workspace:*",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3"
+  }
+}

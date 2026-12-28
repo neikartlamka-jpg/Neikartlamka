@@ -1,0 +1,37 @@
+{
+  "name": "toumun-bazaar",
+  "private": true,
+  "description": "TouMun Bazaar — local-first multi-vendor marketplace (Churachandpur, Manipur)",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "turbo run dev --filter=@toumun/web --filter=@toumun/api",
+    "dev:seller": "turbo run dev --filter=@toumun/seller-web --filter=@toumun/api",
+    "dev:admin": "turbo run dev --filter=@toumun/admin-web --filter=@toumun/api",
+    "worker": "pnpm --filter @toumun/api worker",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d postgres valkey mailpit minio",
+    "db:down": "docker compose down",
+    "db:generate": "pnpm --filter @toumun/db generate",
+    "db:migrate": "pnpm --filter @toumun/db migrate",
+    "db:seed": "pnpm --filter @toumun/db seed",
+    "db:reset": "pnpm --filter @toumun/db reset",
+    "e2e": "pnpm --filter @toumun/e2e-web e2e",
+    "hooks:install": "git config core.hooksPath .githooks"
+  },
+  "devDependencies": {
+    "@toumun/config": "workspace:*",
+    "prettier": "3.10.3",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "turbo": "2.11.16",
+    "typescript": "6.0.3"
+  }
+}

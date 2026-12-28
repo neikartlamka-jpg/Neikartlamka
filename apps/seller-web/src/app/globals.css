@@ -1,0 +1,249 @@
+@import "tailwindcss";
+@import "@toumun/tokens/theme.css";
+@import "@toumun/ui-web/styles.css";
+
+@source "../../../../packages/ui-web/src";
+
+/* The self-hosted Plex face from next/font replaces the family name. */
+@theme {
+  --font-sans:
+    var(--font-plex), "Noto Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    Arial, sans-serif;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility container-page {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @media (width >= 48rem) {
+    padding-inline: 1.5rem;
+  }
+  @media (width >= 80rem) {
+    padding-inline: 2rem;
+  }
+}
+
+/* Printed documents (packing slips, invoices, statements): A4, exact colours, no split rows. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  tr,
+  .print-keep {
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+  a[href] {
+    text-decoration: none;
+  }
+}
+
+/*
+ * Motion and surface tokens from the 21 Dec design spec (§2, §6). Defined here, not in
+ * packages/tokens, so this app owns them until the shared theme picks them up.
+ * Motion explains where things went; it never decorates. Transform and opacity only.
+ */
+@theme {
+  --color-loom: #e9e1d0;
+  --shadow-lift: 0 6px 20px rgb(22 26 24 / 0.1);
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-press: 120ms;
+  --duration-state: 180ms;
+  --duration-enter: 220ms;
+  --duration-exit: 150ms;
+  --duration-move: 280ms;
+}
+
+@layer base {
+  /* Dialogs fade and rise in, and leave faster than they came (native <dialog> + @starting-style). */
+  dialog {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    transition:
+      opacity var(--duration-exit) var(--ease-out-strong),
+      transform var(--duration-exit) var(--ease-out-strong),
+      overlay var(--duration-exit) allow-discrete,
+      display var(--duration-exit) allow-discrete;
+  }
+  dialog[open] {
+    opacity: 1;
+    transform: none;
+    transition-duration: var(--duration-enter);
+  }
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+  /* A drawer slides in from its edge instead. */
+  dialog[data-sheet="left"] {
+    opacity: 1;
+    transform: translateX(-100%);
+    transition-timing-function: var(--ease-sheet);
+  }
+  dialog[data-sheet="left"][open] {
+    transform: none;
+    transition-duration: var(--duration-move);
+  }
+  @starting-style {
+    dialog[data-sheet="left"][open] {
+      transform: translateX(-100%);
+    }
+  }
+  /* On phones, a sheet rises from the bottom edge. */
+  @media (width < 40rem) {
+    dialog[data-sheet="bottom"] {
+      opacity: 1;
+      transform: translateY(100%);
+      transition-timing-function: var(--ease-sheet);
+    }
+    dialog[data-sheet="bottom"][open] {
+      transform: none;
+      transition-duration: var(--duration-move);
+    }
+    @starting-style {
+      dialog[data-sheet="bottom"][open] {
+        transform: translateY(100%);
+      }
+    }
+  }
+  dialog::backdrop {
+    background-color: rgb(2 26 69 / 0);
+    transition:
+      background-color 200ms linear,
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+  dialog[open]::backdrop {
+    background-color: rgb(2 26 69 / 0.42);
+  }
+  @starting-style {
+    dialog[open]::backdrop {
+      background-color: rgb(2 26 69 / 0);
+    }
+  }
+
+  /* Data tables: rows warm up under the pointer, quickly, and only where hover exists. */
+  @media (hover: hover) and (pointer: fine) {
+    tbody > tr,
+    tbody > tr > td {
+      transition: background-color var(--duration-state) var(--ease-out-strong);
+    }
+  }
+}
+
+/* Sliding underline for link tabs: one bar, moved with transform (see SlidingTabs). */
+@utility tab-indicator {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  width: 1px;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-navy);
+  transform-origin: left;
+  pointer-events: none;
+  transform: translateX(var(--x, 0)) scaleX(var(--w, 0));
+}
+
+/* Skeletons: invisible for the first 300 ms so fast loads never flash, then a slow shimmer. */
+@utility skeleton-delay {
+  animation: tb-appear 1ms linear 300ms both;
+}
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-loom);
+  opacity: 0.7;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+    animation: tb-shimmer 1.4s linear infinite;
+  }
+}
+@keyframes tb-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes tb-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Toasts: rise in on mount, fade down on leave (data-leaving set just before removal). */
+@utility toast-motion {
+  transition:
+    opacity var(--duration-enter) var(--ease-out-strong),
+    transform var(--duration-enter) var(--ease-out-strong);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  &[data-leaving] {
+    opacity: 0;
+    transform: translateY(8px);
+    transition-duration: var(--duration-exit);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+    display: none;
+  }
+  dialog,
+  dialog[data-sheet] {
+    transform: none !important;
+  }
+}
+
+/* Sign-in card motion: tabs cross-fade (150 ms); steps slide 12 px with a fade (220 ms). */
+@utility auth-fade {
+  animation: tb-appear 150ms var(--ease-out-strong) both;
+}
+@utility auth-step {
+  animation: auth-step-in var(--duration-enter) var(--ease-out-strong) both;
+}
+@utility auth-step-back {
+  animation: auth-step-back var(--duration-enter) var(--ease-out-strong) both;
+}
+@keyframes auth-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes auth-step-back {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}

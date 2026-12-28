@@ -1,0 +1,2 @@
+ALTER TABLE "payouts" ADD COLUMN "payout_account_id" uuid;--> statement-breakpoint
+ALTER TABLE "payouts" ADD CONSTRAINT "payouts_payout_account_id_seller_payout_accounts_id_fk" FOREIGN KEY ("payout_account_id") REFERENCES "public"."seller_payout_accounts"("id") ON DELETE set null ON UPDATE no action;

@@ -1,0 +1,5 @@
+{
+  "extends": "@toumun/config/tsconfig/react-native.json",
+  "compilerOptions": { "types": [] },
+  "include": ["app", "src", "app.config.ts", "expo-env.d.ts", ".expo/types/**/*.ts"]
+}

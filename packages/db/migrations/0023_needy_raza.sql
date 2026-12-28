@@ -1,0 +1,1 @@
+ALTER TABLE "seller_payout_accounts" ADD COLUMN "cooldown_until" timestamp with time zone;

@@ -1,0 +1,41 @@
+{
+  "name": "@toumun/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@better-auth/passkey": "1.7.30",
+    "@fontsource-variable/ibm-plex-sans": "5.3.1",
+    "@phosphor-icons/react": "2.1.10",
+    "@toumun/api-client": "workspace:*",
+    "@toumun/contracts": "workspace:*",
+    "@toumun/domain": "workspace:*",
+    "@toumun/i18n": "workspace:*",
+    "@toumun/tokens": "workspace:*",
+    "@toumun/ui-web": "workspace:*",
+    "@toumun/utils": "workspace:*",
+    "better-auth": "1.7.30",
+    "next": "16.5.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@toumun/config": "workspace:*",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "babel-plugin-react-compiler": "1.0.0",
+    "eslint": "9.39.5",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3"
+  }
+}

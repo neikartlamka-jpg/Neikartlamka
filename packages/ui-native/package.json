@@ -1,0 +1,51 @@
+{
+  "name": "@toumun/ui-native",
+  "version": "0.0.0",
+  "private": true,
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./account": "./src/account/index.tsx",
+    "./prefs": "./src/prefs-card.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@toumun/api-client": "workspace:*",
+    "@toumun/contracts": "workspace:*",
+    "@toumun/i18n": "workspace:*",
+    "@toumun/tokens": "workspace:*",
+    "@toumun/utils": "workspace:*"
+  },
+  "peerDependencies": {
+    "expo-haptics": "*",
+    "expo-image": "*",
+    "expo-otp-autofill": "*",
+    "expo-secure-store": "*",
+    "phosphor-react-native": "*",
+    "react": "*",
+    "react-native": "*",
+    "react-native-safe-area-context": "*",
+    "react-native-svg": "*"
+  },
+  "devDependencies": {
+    "@babel/core": "7.29.20",
+    "@react-native/metro-config": "0.88.2",
+    "@toumun/config": "workspace:*",
+    "@types/react": "19.3.4",
+    "eslint": "9.39.5",
+    "expo": "58.1.5",
+    "expo-haptics": "58.0.8",
+    "expo-image": "58.0.19",
+    "expo-otp-autofill": "1.1.0",
+    "expo-secure-store": "58.0.4",
+    "phosphor-react-native": "3.0.6",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-svg": "15.16.0",
+    "typescript": "6.0.3"
+  }
+}

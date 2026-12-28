@@ -1,0 +1,129 @@
+[
+  {
+    "id": "cashfree:PAYMENT_SUCCESS_WEBHOOK:5114910001",
+    "payload": {
+      "type": "PAYMENT_SUCCESS_WEBHOOK",
+      "event_time": "2026-12-20T10:15:05+05:30",
+      "data": {
+        "order": { "order_id": "NK1_ord", "order_amount": 499.0, "order_currency": "INR" },
+        "payment": { "cf_payment_id": 5114910001, "payment_status": "SUCCESS", "payment_amount": 499.0, "payment_currency": "INR", "payment_group": "upi" }
+      }
+    }
+  },
+  {
+    "id": "cashfree:PAYMENT_SUCCESS_WEBHOOK:5114910002",
+    "payload": {
+      "type": "PAYMENT_SUCCESS_WEBHOOK",
+      "event_time": "2026-12-20T11:02:41+05:30",
+      "data": {
+        "order": { "order_id": "NK2_ord", "order_amount": 120.0, "order_currency": "INR" },
+        "payment": { "cf_payment_id": 5114910002, "payment_status": "SUCCESS", "payment_amount": 120.0, "payment_currency": "INR", "payment_group": "upi" }
+      }
+    }
+  },
+  {
+    "id": "cashfree:PAYMENT_SUCCESS_WEBHOOK:5114910002",
+    "payload": {
+      "type": "PAYMENT_SUCCESS_WEBHOOK",
+      "event_time": "2026-12-20T11:02:41+05:30",
+      "data": {
+        "order": { "order_id": "NK2_ord", "order_amount": 120.0, "order_currency": "INR" },
+        "payment": { "cf_payment_id": 5114910002, "payment_status": "SUCCESS", "payment_amount": 120.0, "payment_currency": "INR", "payment_group": "upi" }
+      }
+    }
+  },
+  {
+    "id": "cashfree:PAYMENT_SUCCESS_WEBHOOK:5114910003",
+    "payload": {
+      "type": "PAYMENT_SUCCESS_WEBHOOK",
+      "event_time": "2026-12-20T12:30:00+05:30",
+      "data": {
+        "order": { "order_id": "NK3_ord", "order_amount": 310.0, "order_currency": "INR" },
+        "payment": { "cf_payment_id": 5114910003, "payment_status": "SUCCESS", "payment_amount": 310.0, "payment_currency": "INR", "payment_group": "card" }
+      }
+    }
+  },
+  {
+    "id": "cashfree:PAYMENT_SUCCESS_WEBHOOK:5114910004",
+    "payload": {
+      "type": "PAYMENT_SUCCESS_WEBHOOK",
+      "event_time": "2026-12-20T13:00:00+05:30",
+      "data": {
+        "order": { "order_id": "NK4_ord", "order_amount": 200.0, "order_currency": "INR" },
+        "payment": { "cf_payment_id": 5114910004, "payment_status": "SUCCESS", "payment_amount": 200.0, "payment_currency": "INR", "payment_group": "upi" }
+      }
+    }
+  },
+  {
+    "id": "cashfree:PAYMENT_SUCCESS_WEBHOOK:5114910005",
+    "payload": {
+      "type": "PAYMENT_SUCCESS_WEBHOOK",
+      "event_time": "2026-12-20T13:00:40+05:30",
+      "data": {
+        "order": { "order_id": "NK4_ord", "order_amount": 200.0, "order_currency": "INR" },
+        "payment": { "cf_payment_id": 5114910005, "payment_status": "SUCCESS", "payment_amount": 200.0, "payment_currency": "INR", "payment_group": "netbanking" }
+      }
+    }
+  },
+  {
+    "id": "cashfree:PAYMENT_FAILED_WEBHOOK:5114910001",
+    "payload": {
+      "type": "PAYMENT_FAILED_WEBHOOK",
+      "event_time": "2026-12-20T10:14:10+05:30",
+      "data": {
+        "order": { "order_id": "NK1_ord", "order_amount": 499.0, "order_currency": "INR" },
+        "payment": { "cf_payment_id": 5114910001, "payment_status": "FAILED", "payment_amount": 499.0, "payment_currency": "INR", "payment_message": "Bank declined" }
+      }
+    }
+  },
+  {
+    "id": "cashfree:REFUND_STATUS_WEBHOOK:9001:SUCCESS",
+    "payload": {
+      "type": "REFUND_STATUS_WEBHOOK",
+      "event_time": "2026-12-21T09:00:00+05:30",
+      "data": {
+        "refund": { "cf_refund_id": 9001, "refund_id": "rf_9001", "order_id": "NK1_ord", "refund_amount": 100.0, "refund_status": "SUCCESS" }
+      }
+    }
+  },
+  {
+    "id": "cashfree:REFUND_STATUS_WEBHOOK:7001:SUCCESS",
+    "payload": {
+      "type": "REFUND_STATUS_WEBHOOK",
+      "event_time": "2026-12-21T09:30:00+05:30",
+      "data": {
+        "refund": { "cf_refund_id": 7001, "refund_id": "manual_dashboard_7001", "order_id": "NK3_ord", "refund_amount": 50.0, "refund_status": "SUCCESS" }
+      }
+    }
+  },
+  {
+    "id": "cashfree:REFUND_STATUS_WEBHOOK:9002:CANCELLED",
+    "payload": {
+      "type": "REFUND_STATUS_WEBHOOK",
+      "event_time": "2026-12-21T10:00:00+05:30",
+      "data": {
+        "refund": { "cf_refund_id": 9002, "refund_id": "rf_9002", "order_id": "NK3_ord", "refund_amount": 50.0, "refund_status": "CANCELLED" }
+      }
+    }
+  },
+  {
+    "id": "cashfree:SETTLEMENT_WEBHOOK:880001",
+    "payload": {
+      "type": "SETTLEMENT_WEBHOOK",
+      "event_time": "2026-12-22T11:00:00+05:30",
+      "data": {
+        "settlement": { "cf_settlement_id": 880001, "payment_amount": 1000.0, "service_charge": 20.0, "service_tax": 3.6, "amount_settled": 970.0, "settlement_utr": "UTIB2612220001" }
+      }
+    }
+  },
+  {
+    "id": "cashfree:SETTLEMENT_WEBHOOK:880002",
+    "payload": {
+      "type": "SETTLEMENT_WEBHOOK",
+      "event_time": "2026-12-23T11:00:00+05:30",
+      "data": {
+        "settlement": { "cf_settlement_id": 880002, "payment_amount": 500.0, "service_charge": 10.0, "service_tax": 1.8, "amount_settled": 488.2, "settlement_utr": "UTIB2612230001" }
+      }
+    }
+  }
+]

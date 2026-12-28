@@ -1,0 +1,154 @@
+name: Security
+
+# phase3plan.md section 9: code and secret scanning on every pull request, dependency and container checks,
+# an SBOM per release, and OWASP ZAP against staging (baseline nightly, full scan weekly).
+# Every tool runs from an image or package pinned to an exact version; actions are pinned to commit SHAs.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  schedule:
+    # 02:30 IST nightly (ZAP baseline); Sundays also get the full ZAP scan.
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    name: Semgrep (public rules + .semgrep/)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # node_password is left out: it flags every constant whose name contains PASSWORD, which here are only the
+      # error messages ("Password is incorrect."); real secrets are caught by p/secrets, gitleaks and .semgrep/.
+      # Reviewed 26 Dec 2026 (docs/security/internal-pen-test.md): the warning-level findings were all false positives.
+      - name: Scan
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.189.0 semgrep scan \
+            --config p/typescript --config p/nextjs --config p/react --config p/nodejsscan --config p/secrets \
+            --config .semgrep/ --severity ERROR --error --metrics off --timeout 60 \
+            --exclude-rule ajinabraham.njsscan.generic.hardcoded_secrets.node_password \
+            --exclude node_modules --exclude .next --exclude 'apps/*/test' --exclude e2e
+
+  gitleaks:
+    name: Secrets in the code (gitleaks)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Scan the history
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 git /repo \
+            --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+
+  dependencies:
+    name: Dependency audit (pnpm audit) and workflow audit (zizmor)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          # Nothing is cached in a job that guards the supply chain (zizmor: cache-poisoning).
+          package-manager-cache: false
+      - name: Known vulnerabilities in what we ship (high and critical fail the build)
+        run: pnpm audit --prod --audit-level high
+      - name: GitHub Actions workflows (zizmor)
+        run: docker run --rm -v "$PWD:/src" ghcr.io/zizmorcore/zizmor:1.33.1 --min-severity medium /src/.github/workflows
+
+  trivy:
+    name: Containers and infrastructure config (Trivy)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Dockerfiles, compose and Kamal config
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:0.77.0 config --exit-code 1 --severity HIGH,CRITICAL \
+            --ignorefile .trivyignore.yaml infra
+      - name: Build the API image
+        run: docker build -f infra/docker/api.Dockerfile -t neikart-api:ci .
+      - name: Image vulnerabilities (fixed HIGH/CRITICAL fail the build)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image \
+            --exit-code 1 --ignore-unfixed --severity HIGH,CRITICAL neikart-api:ci
+
+  sbom:
+    name: SBOM (Syft, CycloneDX) for the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate
+        run: |
+          docker run --rm -v "$PWD:/src" anchore/syft:v1.58.0 scan dir:/src \
+            --exclude './**/node_modules/**/test/**' -o cyclonedx-json=/src/sbom.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ github.ref_name }}
+          path: sbom.cdx.json
+          retention-days: 400
+
+  zap:
+    name: OWASP ZAP against staging
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # Repository variables (Settings → Variables). Unset: the job says so and stops.
+      STAGING_WEB_URL: ${{ vars.STAGING_WEB_URL }}
+      STAGING_API_URL: ${{ vars.STAGING_API_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Baseline (passive) scan of the shop site, nightly
+        if: env.STAGING_WEB_URL != ''
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm -v "$PWD/zap:/zap/wrk" zaproxy/zap-stable:2.17.1 zap-baseline.py \
+            -t "$STAGING_WEB_URL" -r baseline.html -J baseline.json -I || true
+          test -f zap/baseline.json
+      - name: Full scan of the API, Sundays
+        if: env.STAGING_API_URL != '' && github.event.schedule == '0 21 * * *' && format('{0}', github.run_attempt) == '1'
+        run: |
+          if [ "$(TZ=Asia/Kolkata date +%u)" = "7" ]; then
+            docker run --rm -v "$PWD/zap:/zap/wrk" zaproxy/zap-stable:2.17.1 zap-full-scan.py \
+              -t "$STAGING_API_URL/up" -r full.html -J full.json -I || true
+          fi
+      - name: No staging address set
+        if: env.STAGING_WEB_URL == ''
+        run: echo "STAGING_WEB_URL is not set; ZAP runs once staging exists (phase3plan.md section 9)."
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && env.STAGING_WEB_URL != '' }}
+        with:
+          name: zap-reports
+          path: zap/
+          retention-days: 30

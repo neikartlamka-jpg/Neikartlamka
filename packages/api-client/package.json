@@ -1,0 +1,24 @@
+{
+  "name": "@toumun/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@orpc/client": "1.17.4",
+    "@orpc/contract": "1.17.4",
+    "@toumun/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@toumun/config": "workspace:*",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3"
+  }
+}

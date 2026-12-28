@@ -1,0 +1,448 @@
+@import "tailwindcss";
+@import "@toumun/tokens/theme.css";
+@import "@toumun/ui-web/styles.css";
+
+@source "../../../../packages/ui-web/src";
+
+/*
+ * Admin-only additions to the NEIKart tokens. The rail is the deep navy of the logo,
+ * so the panel reads as "inside NEIKart" at a glance, while the work area stays calm and light.
+ */
+@theme {
+  --font-sans:
+    var(--font-plex), "Noto Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    Arial, sans-serif;
+
+  --color-rail: #021a45;
+  --color-rail-raised: #0a2a63;
+  --color-rail-ink: #c3cee3;
+  --color-rail-muted: #8d9cbb;
+  --color-row-hover: #f7f8fb;
+  --color-head: #fafbfa;
+  --color-danger-on-dark: #ffb4a9;
+
+  --text-kpi: 1.75rem;
+  --text-kpi--line-height: 2rem;
+  --text-kpi--letter-spacing: -0.02em;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-canvas);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-navy);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * Motion and surface tokens from the 21 Dec design spec (§2, §6). Defined here, not in
+ * packages/tokens, so this app owns them until the shared theme picks them up.
+ * Motion explains where things went; it never decorates. Transform and opacity only.
+ */
+@theme {
+  --color-loom: #e9e1d0;
+  --shadow-lift: 0 6px 20px rgb(22 26 24 / 0.1);
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-press: 120ms;
+  --duration-state: 180ms;
+  --duration-enter: 220ms;
+  --duration-exit: 150ms;
+  --duration-move: 280ms;
+}
+
+@layer base {
+  /* Dialogs fade and rise in, and leave faster than they came (native <dialog> + @starting-style). */
+  dialog {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    transition:
+      opacity var(--duration-exit) var(--ease-out-strong),
+      transform var(--duration-exit) var(--ease-out-strong),
+      overlay var(--duration-exit) allow-discrete,
+      display var(--duration-exit) allow-discrete;
+  }
+  dialog[open] {
+    opacity: 1;
+    transform: none;
+    transition-duration: var(--duration-enter);
+  }
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+  /* A drawer slides in from its edge instead. */
+  dialog[data-sheet="left"] {
+    opacity: 1;
+    transform: translateX(-100%);
+    transition-timing-function: var(--ease-sheet);
+  }
+  dialog[data-sheet="left"][open] {
+    transform: none;
+    transition-duration: var(--duration-move);
+  }
+  @starting-style {
+    dialog[data-sheet="left"][open] {
+      transform: translateX(-100%);
+    }
+  }
+  /* On phones, a sheet rises from the bottom edge. */
+  @media (width < 40rem) {
+    dialog[data-sheet="bottom"] {
+      opacity: 1;
+      transform: translateY(100%);
+      transition-timing-function: var(--ease-sheet);
+    }
+    dialog[data-sheet="bottom"][open] {
+      transform: none;
+      transition-duration: var(--duration-move);
+    }
+    @starting-style {
+      dialog[data-sheet="bottom"][open] {
+        transform: translateY(100%);
+      }
+    }
+  }
+  dialog::backdrop {
+    background-color: rgb(2 26 69 / 0);
+    transition:
+      background-color 200ms linear,
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+  dialog[open]::backdrop {
+    background-color: rgb(2 26 69 / 0.42);
+  }
+  @starting-style {
+    dialog[open]::backdrop {
+      background-color: rgb(2 26 69 / 0);
+    }
+  }
+
+  /* Data tables: rows warm up under the pointer, quickly, and only where hover exists. */
+  @media (hover: hover) and (pointer: fine) {
+    tbody > tr,
+    tbody > tr > td {
+      transition: background-color var(--duration-state) var(--ease-out-strong);
+    }
+  }
+}
+
+/* Sliding underline for link tabs: one bar, moved with transform (see SlidingTabs). */
+@utility tab-indicator {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  width: 1px;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-navy);
+  transform-origin: left;
+  pointer-events: none;
+  transform: translateX(var(--x, 0)) scaleX(var(--w, 0));
+}
+
+/* Skeletons: invisible for the first 300 ms so fast loads never flash, then a slow shimmer. */
+@utility skeleton-delay {
+  animation: tb-appear 1ms linear 300ms both;
+}
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-loom);
+  opacity: 0.7;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+    animation: tb-shimmer 1.4s linear infinite;
+  }
+}
+@keyframes tb-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes tb-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Toasts: rise in on mount, fade down on leave (data-leaving set just before removal). */
+@utility toast-motion {
+  transition:
+    opacity var(--duration-enter) var(--ease-out-strong),
+    transform var(--duration-enter) var(--ease-out-strong);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  &[data-leaving] {
+    opacity: 0;
+    transform: translateY(8px);
+    transition-duration: var(--duration-exit);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+    display: none;
+  }
+  dialog,
+  dialog[data-sheet] {
+    transform: none !important;
+  }
+}
+
+/* Popovers and menus: a quick fade-and-drop from their button. */
+@utility popover-motion {
+  transform-origin: top;
+  transition:
+    opacity var(--duration-enter) var(--ease-out-strong),
+    transform var(--duration-enter) var(--ease-out-strong);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+/* A thin, quiet scrollbar on the navy rail. */
+@utility scrollbar-thin-rail {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+}
+
+/*
+ * DataTable (components/data-table.tsx). One DOM for every width: a table from md up, and below md each row
+ * becomes a card (label: value pairs from data-label), with the same checkbox, link and actions.
+ */
+.dt-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-body-sm);
+  line-height: var(--text-body-sm--line-height);
+}
+.dt-table th {
+  height: 2.5rem;
+  padding-inline: 0.75rem;
+  background: var(--color-head);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-ink-3);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+.dt-table td {
+  padding: 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
+  vertical-align: middle;
+}
+[data-density="compact"] .dt-table td {
+  padding-block: 0.375rem;
+}
+.dt-table th:first-child,
+.dt-table td:first-child {
+  padding-left: 1rem;
+}
+.dt-table th:last-child,
+.dt-table td:last-child {
+  padding-right: 1rem;
+}
+.dt-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.dt-table [data-align="right"] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dt-table [data-align="center"] {
+  text-align: center;
+}
+.dt-table tbody tr[data-href] {
+  cursor: pointer;
+}
+.dt-table tbody tr:focus {
+  outline: none;
+}
+.dt-table tbody tr:hover td,
+.dt-table tbody tr[data-selected] td {
+  background: var(--color-row-hover);
+}
+.dt-table tbody tr[data-selected] td {
+  background: var(--color-navy-subtle);
+}
+.dt-table tbody tr:focus-visible td {
+  background: var(--color-navy-subtle);
+  box-shadow:
+    inset 0 2px 0 var(--color-navy),
+    inset 0 -2px 0 var(--color-navy);
+}
+.dt-table tbody tr:focus-visible td:first-child {
+  box-shadow:
+    inset 2px 2px 0 var(--color-navy),
+    inset 0 -2px 0 var(--color-navy);
+}
+.dt-table tbody tr:focus-visible td:last-child {
+  box-shadow:
+    inset -2px 2px 0 var(--color-navy),
+    inset 0 -2px 0 var(--color-navy);
+}
+.dt-table tbody tr[data-tone="danger"] td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-danger);
+}
+.dt-table tbody tr[data-tone="warning"] td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-warning);
+}
+/* A focused danger/warning row keeps its marker and still shows the full focus ring on the first cell. */
+.dt-table tbody tr[data-tone]:focus-visible td:first-child {
+  box-shadow:
+    inset 3px 0 0 var(--color-navy),
+    inset 0 2px 0 var(--color-navy),
+    inset 0 -2px 0 var(--color-navy);
+}
+/* From md: the header sticks under the top bar, unless the table has to scroll sideways. */
+@media (width >= 48rem) {
+  [data-dt-scroll="false"] .dt-table thead th {
+    position: sticky;
+    top: 3.5rem;
+    z-index: 10;
+  }
+}
+/* Below md: cards. */
+@media (width < 48rem) {
+  .dt-table,
+  .dt-table tbody {
+    display: block;
+  }
+  .dt-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dt-table tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    column-gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .dt-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .dt-table tbody tr td {
+    display: contents;
+    text-align: left;
+  }
+  .dt-table tbody tr td > .dt-cell {
+    padding-block: 0.25rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .dt-table tbody tr td[data-label]::before {
+    content: attr(data-label);
+    padding-block: 0.25rem;
+    color: var(--color-ink-3);
+    font-size: var(--text-caption);
+    line-height: 1.25rem;
+  }
+  /* Phone cards: labels and values both read left (the desktop right/centre alignment would win on specificity). */
+  .dt-table tbody tr td[data-align],
+  .dt-table tbody tr td[data-align] > .dt-cell {
+    text-align: left;
+  }
+  /* The main cell is the card title, across the whole card (room on the left for the checkbox). */
+  .dt-table tbody tr td[data-primary] > .dt-cell {
+    grid-column: 1 / -1;
+    padding-bottom: 0.375rem;
+    font-weight: 500;
+  }
+  .dt-table tbody tr td[data-primary]::before,
+  .dt-table tbody tr td[data-card="full"]::before,
+  .dt-table tbody tr td[data-select]::before {
+    display: none;
+  }
+  .dt-table tbody tr[data-has-select] td[data-primary] > .dt-cell {
+    padding-left: 2.25rem;
+  }
+  .dt-table tbody tr td[data-select] > .dt-cell {
+    position: absolute;
+    top: 0.625rem;
+    left: 0.75rem;
+    padding: 0;
+  }
+  .dt-table tbody tr td[data-card="full"] > .dt-cell {
+    grid-column: 1 / -1;
+    padding-top: 0.5rem;
+  }
+  .dt-table tbody tr td[data-card="hide"] {
+    display: none;
+  }
+  .dt-table tbody tr:focus-visible td,
+  .dt-table tbody tr:focus-visible td:first-child,
+  .dt-table tbody tr:focus-visible td:last-child {
+    box-shadow: none;
+  }
+  .dt-table tbody tr:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--color-navy);
+    background: var(--color-navy-subtle);
+  }
+  .dt-table tbody tr[data-selected] {
+    background: var(--color-navy-subtle);
+  }
+  .dt-table tbody tr td,
+  .dt-table tbody tr:hover td,
+  .dt-table tbody tr[data-selected] td {
+    background: transparent;
+  }
+  .dt-table tbody tr[data-tone="danger"] {
+    box-shadow: inset 3px 0 0 var(--color-danger);
+  }
+  .dt-table tbody tr[data-tone="warning"] {
+    box-shadow: inset 3px 0 0 var(--color-warning);
+  }
+}
+.dt-table [hidden] {
+  display: none !important;
+}

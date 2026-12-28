@@ -1,0 +1,9 @@
+# Reviewed Trivy exceptions (phase3plan.md section 9), each limited to the files it applies to.
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - "infra/postgres/Dockerfile"
+      - "postgres/Dockerfile"
+    statement: >-
+      The official postgres image starts as root only to set up the data directory, then runs the server as the
+      postgres user. Our own images (infra/docker/*.Dockerfile) run as the node user.

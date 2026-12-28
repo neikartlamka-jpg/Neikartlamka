@@ -1,0 +1,55 @@
+# NEIKart's own Semgrep rules (phase3plan.md section 9). Run with the public rule packs in .github/workflows/security.yml;
+# locally: docker run --rm -v "$PWD:/src" semgrep/semgrep:1.189.0 semgrep scan --config .semgrep/ /src
+rules:
+  - id: neikart-no-raw-sql-building
+    message: >-
+      SQL built by string interpolation. Use the drizzle `sql` tag (values become parameters) or a parameterised
+      $1 query. sql.raw() is only for fixed identifiers written in the code.
+    severity: ERROR
+    languages: [typescript]
+    paths:
+      exclude: ["**/*.test.ts", "**/test/**", "**/migrations/**"]
+    pattern-either:
+      - pattern: $DB.execute(`...${$X}...`)
+      - pattern: $DB.query(`...${$X}...`, ...)
+      - pattern: $DB.query(`...${$X}...`)
+      - patterns:
+          - pattern: sql.raw($X)
+          - pattern-not: sql.raw("...")
+          - pattern-not: sql.raw(`...`)
+          - metavariable-pattern:
+              metavariable: $X
+              patterns:
+                - pattern-not-regex: ^(orderAlias|alias|col|column|table|dir|direction|order|ORDER_BY\w*|SORT\w*|[A-Z_]+)$
+
+  - id: neikart-no-dangerously-set-inner-html
+    message: dangerouslySetInnerHTML is banned (XSS). Render text, or sanitise on the server and use a vetted component.
+    severity: ERROR
+    languages: [typescript]
+    pattern-either:
+      - pattern: <$EL dangerouslySetInnerHTML={...} />
+      - pattern: <$EL dangerouslySetInnerHTML={...}>...</$EL>
+
+  # "Every seller query names its shop" (phase3plan.md section 9) is enforced by the database instead: row-level
+  # security limits every seller request to its own shop (docs/adr/019, test/row-level-security.test.ts), which
+  # catches what a pattern rule would miss.
+
+  - id: neikart-no-secrets-in-logs
+    message: Don't log tokens, codes, passwords or secrets (phase3plan.md section 10, no personal data in logs).
+    severity: ERROR
+    languages: [typescript]
+    paths:
+      exclude: ["**/*.test.ts", "**/test/**"]
+    pattern-either:
+      - pattern: console.$F(..., <... $OBJ.password ...>, ...)
+      - pattern: console.$F(..., <... $OBJ.token ...>, ...)
+      - pattern: console.$F(..., <... $OBJ.secret ...>, ...)
+      - pattern: console.$F(..., <... $OBJ.otp ...>, ...)
+
+  - id: neikart-no-math-random-for-secrets
+    message: Math.random() is not for tokens, codes or ids people could guess. Use crypto.randomBytes / randomInt / randomUUID.
+    severity: ERROR
+    languages: [typescript]
+    paths:
+      include: ["apps/api/src/**", "packages/auth/src/**"]
+    pattern: Math.random()

@@ -1,0 +1,152 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, types and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history so `turbo --affected` can compare a pull request with its base branch.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Pull requests check only the packages they change and the packages that depend on them
+      # (Turborepo reads GITHUB_BASE_REF); main checks everything.
+      - run: pnpm turbo run lint typecheck build $SCOPE
+        env:
+          SCOPE: ${{ github.event_name == 'pull_request' && '--affected' || '' }}
+
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Start Postgres with PostGIS and Valkey
+        run: docker compose up -d --wait postgres valkey
+      - run: pnpm install --frozen-lockfile
+      - name: Unit and API integration tests (affected packages on pull requests, all on main)
+        run: pnpm turbo run test $SCOPE
+        env:
+          SCOPE: ${{ github.event_name == 'pull_request' && '--affected' || '' }}
+          TEST_DATABASE_URL: postgres://toumun:toumun_dev_only@127.0.0.1:5433/toumun_test
+
+  lighthouse:
+    name: Lighthouse (customer site)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Start Postgres with PostGIS and Valkey
+        run: docker compose up -d --wait postgres valkey
+      - run: pnpm install --frozen-lockfile
+      - name: Local settings and demo data
+        run: |
+          cp .env.example .env
+          pnpm db:migrate
+          pnpm db:seed
+      - name: Build the customer site
+        run: pnpm turbo run build --filter=@toumun/web
+      - name: Start the API and the built site
+        run: |
+          pnpm --filter @toumun/api dev > api.log 2>&1 &
+          pnpm --filter @toumun/web start > web.log 2>&1 &
+          npx --yes wait-on@9.0.3 --timeout 120000 http-get://localhost:4000/up http-get://localhost:3000/
+      - name: Lighthouse CI (lighthouserc.json)
+        run: npx --yes @lhci/cli@0.18.0 autorun
+      - name: Server logs
+        if: failure()
+        run: tail -n 200 api.log web.log
+
+  e2e:
+    name: Playwright and axe (customer, seller and admin sites)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # Admin sign-in for admin.spec.ts. Never written into the repo; on forks the secrets are empty and those tests skip.
+      E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Start Postgres with PostGIS, Valkey and Mailpit
+        run: docker compose up -d --wait postgres valkey mailpit
+      - run: pnpm install --frozen-lockfile
+      - name: Local settings and demo data
+        run: |
+          cp .env.example .env
+          if [ -n "$E2E_ADMIN_EMAIL" ] && [ -n "$E2E_ADMIN_PASSWORD" ]; then
+            hash="$(printf '%s' "$E2E_ADMIN_PASSWORD" | pnpm --silent --filter @toumun/api admin:hash)"
+            echo "::add-mask::$hash"
+            sed -i '/^ADMIN_EMAIL=/d;/^ADMIN_PASSWORD_HASH=/d' .env
+            printf 'ADMIN_EMAIL=%s\nADMIN_PASSWORD_HASH=%s\n' "$E2E_ADMIN_EMAIL" "$hash" >> .env
+          fi
+          pnpm db:migrate
+          pnpm db:seed
+      - name: Build the three websites
+        run: pnpm turbo run build --filter=@toumun/web --filter=@toumun/seller-web --filter=@toumun/admin-web
+      - name: Start the API and the built sites
+        run: |
+          pnpm --filter @toumun/api dev > api.log 2>&1 &
+          pnpm --filter @toumun/web start > web.log 2>&1 &
+          pnpm --filter @toumun/seller-web start > seller-web.log 2>&1 &
+          pnpm --filter @toumun/admin-web start > admin-web.log 2>&1 &
+          npx --yes wait-on@9.0.3 --timeout 120000 http-get://localhost:4000/up http-get://localhost:3000/ \
+            http-get://localhost:3001/signin http-get://localhost:3002/adminowner/signin
+      - name: Install Chromium for Playwright
+        run: pnpm --filter @toumun/e2e-web exec playwright install --with-deps chromium
+      - name: Playwright happy paths and the axe accessibility gate (e2e/web)
+        run: pnpm e2e
+      - name: Upload the Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            e2e/web/playwright-report/
+            e2e/web/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Server logs
+        if: failure()
+        run: tail -n 200 api.log web.log seller-web.log admin-web.log

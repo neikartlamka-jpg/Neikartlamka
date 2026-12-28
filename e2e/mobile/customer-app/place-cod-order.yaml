@@ -1,0 +1,126 @@
+# Customer app: browse → product → add to cart → cart → checkout → Cash on delivery → place order.
+# Run this before seller-app/accept-and-pack.yaml: it places the order the seller then accepts.
+# Demo data (pnpm db:reset): customer +91 98000 00001 with a saved "Home" address in Bungmual;
+# "Aromatic black rice" (₹220) is sold by Lalmuanpuii Store, whose owner is +91 98000 00101.
+appId: in.toumunbazaar.app
+name: Customer places a cash-on-delivery order
+tags:
+  - customer
+---
+# No clearState: a signed-in session from an earlier run is kept, so sign-in is skipped.
+- launchApp:
+    permissions:
+      notifications: allow
+
+# Development build: point it at Metro (skipped with -e SKIP_DEV_CLIENT=true).
+- runScript:
+    file: ../scripts/dev-client-link.js
+    env:
+      APP_SCHEME: toumun
+- runFlow:
+    when:
+      true: ${output.devClientLink != ''}
+    commands:
+      - openLink: ${output.devClientLink}
+      # First load of a development build: expo-dev-menu's intro sheet.
+      - tapOn:
+          text: "Continue"
+          optional: true
+
+# Bottom tabs: Android shows the plain label; iOS reads "<label>, tab, n of 5".
+- extendedWaitUntil:
+    visible: "Categories(, tab.*)?"
+    timeout: 180000 # the first bundle can take a while to build
+
+# ---- Browse: Categories → Grocery & staples → Rice & grains → Aromatic black rice ----
+- tapOn: "Categories(, tab.*)?"
+- extendedWaitUntil:
+    visible: "Grocery & staples"
+    timeout: 30000
+- tapOn: "Grocery & staples"
+- extendedWaitUntil:
+    visible: "Rice & grains"
+    timeout: 30000
+- tapOn: "Rice & grains"
+# The product card reads "Aromatic black rice, by Lalmuanpuii Store" (its title text is "Aromatic black rice").
+- scrollUntilVisible:
+    element:
+      text: "Aromatic black rice(, by .*)?"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Aromatic black rice(, by .*)?"
+
+# ---- Product: add to cart ----
+- extendedWaitUntil:
+    visible: "Buy now"
+    timeout: 30000
+# Already in the cart from an earlier run? Then the button is a quantity stepper instead.
+- runFlow:
+    when:
+      visible: "Add to cart"
+    commands:
+      - tapOn: "Add to cart"
+- assertVisible: "Quantity of Aromatic black rice"
+# "Buy now" opens the Cart tab (the item is already in the cart, so nothing more is added).
+- tapOn: "Buy now"
+
+# ---- Cart ----
+- extendedWaitUntil:
+    visible: "Your cart(, tab.*)?"
+    timeout: 15000
+- assertVisible: "Aromatic black rice"
+# The checkout button turns on once the cart is priced.
+- scrollUntilVisible:
+    element:
+      text: "Proceed to checkout|Sign in to check out"
+    direction: DOWN
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      text: "Proceed to checkout|Sign in to check out"
+      enabled: true
+    timeout: 30000
+# Signed out: the button reads "Sign in to check out" and the sign-in screen returns to checkout.
+- runFlow:
+    when:
+      visible: "Sign in to check out"
+    commands:
+      - tapOn: "Sign in to check out"
+      - runFlow: ../subflows/sign-in-customer.yaml
+- runFlow:
+    when:
+      visible: "Proceed to checkout"
+    commands:
+      - tapOn: "Proceed to checkout"
+
+# ---- Checkout ----
+- extendedWaitUntil:
+    visible: "Delivery address"
+    timeout: 30000
+# The default saved address ("Home") is picked automatically.
+# Payment option row. Android: its label text is "Cash on delivery". iOS: the whole row reads
+# "Cash on delivery. Pay the rider at your door…".
+- scrollUntilVisible:
+    element:
+      text: "Cash on delivery(\\. .*)?"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Cash on delivery(\\. .*)?"
+# With Cash on delivery chosen the button reads "Place order · ₹<total>" (online would be "Pay ₹<total>").
+- scrollUntilVisible:
+    element:
+      text: "Place order · .*"
+    direction: DOWN
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      text: "Place order · .*"
+      enabled: true
+    timeout: 30000
+- tapOn: "Place order · .*"
+
+# ---- Confirmation (order/[id]?placed=1) ----
+- extendedWaitUntil:
+    visible: "Order placed!.*"
+    timeout: 30000
+- assertVisible: "Order placed! We’ll keep you updated here\\."

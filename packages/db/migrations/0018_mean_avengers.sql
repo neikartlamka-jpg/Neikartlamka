@@ -1,0 +1,3 @@
+ALTER TABLE "delivery_fee_rules" ADD COLUMN "per_km_paise" bigint;--> statement-breakpoint
+ALTER TABLE "delivery_fee_rules" ADD COLUMN "included_km" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "delivery_fee_rules" ADD CONSTRAINT "delivery_fee_rules_per_km_ck" CHECK ("delivery_fee_rules"."per_km_paise" is null or ("delivery_fee_rules"."per_km_paise" between 0 and 10000 and "delivery_fee_rules"."included_km" between 0 and 50));

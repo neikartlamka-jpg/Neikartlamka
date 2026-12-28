@@ -1,0 +1,38 @@
+{
+  "name": "@toumun/ui-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css",
+    "./passkey": "./src/passkey.tsx",
+    "./passkey-flag": "./src/passkey-flag.ts",
+    "./auth-guard": "./src/auth-guard.tsx",
+    "./notify-prefs": "./src/notify-prefs.tsx",
+    "./delivery-area": "./src/delivery-area.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@better-auth/passkey": "1.7.30",
+    "@toumun/tokens": "workspace:*",
+    "@toumun/utils": "workspace:*",
+    "better-auth": "1.7.30",
+    "clsx": "2.1.1",
+    "tailwind-merge": "3.7.3"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  },
+  "devDependencies": {
+    "@toumun/config": "workspace:*",
+    "@types/react": "19.3.4",
+    "eslint": "9.39.5",
+    "react": "19.3.1",
+    "typescript": "6.0.3"
+  }
+}

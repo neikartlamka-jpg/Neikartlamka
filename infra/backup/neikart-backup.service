@@ -1,0 +1,15 @@
+# /etc/systemd/system/neikart-backup.service: one encrypted database backup (infra/backup/backup.sh).
+[Unit]
+Description=NEIKart encrypted database backup to R2
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/neikart/infra/backup/backup.sh
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectHome=true
+TimeoutStartSec=2h

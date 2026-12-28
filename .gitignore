@@ -1,0 +1,71 @@
+# Agent tooling and skills (local only)
+.claude/
+.codex/
+.cursor/
+.21st/
+.mcp.json
+CLAUDE.local.md
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+.turbo/
+
+# Expo / React Native
+.expo/
+.expo-shared/
+web-build/
+apps/*/android/
+apps/*/ios/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+.kamal/secrets*
+
+# Tests and reports
+coverage/
+playwright-report/
+test-results/
+.lighthouseci/
+
+# OS / editor
+.DS_Store
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json
+apps/api/.media/
+apps/api/.kyc/
+apps/api/.audit-anchors/
+
+# AI assistants: skills, agent notes and local settings (never in the repo)
+.agents/
+.gemini/
+.windsurf/
+**/AGENTS.md
+**/CLAUDE.md
+**/GEMINI.md
+**/skills/
+skills-lock.json
+
+# Internal planning and project documents (kept locally, not in the repo).
+# docs/api/openapi.json stays: the API tests compare against it.
+plan.md
+phase*plan.md
+docs/*
+!docs/api/

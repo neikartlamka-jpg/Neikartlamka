@@ -1,0 +1,28 @@
+# gitleaks (phase3plan.md section 9): the default rules, plus our own key names. Development-only values that are
+# public by design (docker-compose passwords, the test webhook secret) are allowed by path.
+title = "NEIKart"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "neikart-env-secret"
+description = "A secret-looking value assigned to one of our secret settings"
+regex = '''(?i)\b(BETTER_AUTH_SECRET|ADMIN_PASSWORD_HASH|ADMIN_TOTP_SECRET|CASHFREE_SECRET_KEY|CASHFREE_PAYOUT_CLIENT_SECRET|CASHFREE_WEBHOOK_SECRET\w*|MSG91_AUTH_KEY|MSG91_WEBHOOK_SECRET\w*|WHATSAPP_ACCESS_TOKEN|WHATSAPP_APP_SECRET\w*|S3_SECRET_ACCESS_KEY|GOOGLE_CLIENT_SECRET|TURNSTILE_SECRET_KEY|SENTRY_AUTH_TOKEN|EXPO_ACCESS_TOKEN)\s*[=:]\s*["']?([A-Za-z0-9+/_\-$.]{16,})'''
+secretGroup = 2
+
+[allowlist]
+description = "Local development values and test fixtures"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)infra/kamal/secrets\.example$''',
+  '''(^|/)docker-compose\.ya?ml$''',
+  '''(^|/)apps/api/vitest\.config\.ts$''',
+  '''(^|/)apps/api/test/''',
+  '''(^|/)e2e/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)\.next/''',
+  '''pnpm-lock\.yaml$''',
+]
+# Code that reads a setting (env.X, process.env.X) or a placeholder that points at another variable ($X).
+regexes = ['''toumun_dev_only''', '''test_webhook_secret''', '''change-me''', '''^(env|process)\.''', '''^\$''']

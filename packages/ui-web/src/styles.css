@@ -1,0 +1,54 @@
+/* Base layer shared by the Next.js apps. Import after "tailwindcss" and the theme. */
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    scroll-padding-top: 8rem;
+    /* Keep focused controls clear of the phone bottom bar (WCAG 2.2 focus-not-obscured). */
+    scroll-padding-bottom: 9rem;
+  }
+  body {
+    @apply bg-canvas font-sans text-body text-ink;
+    font-feature-settings: "tnum" 0;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-info);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--color-navy-subtle);
+    color: var(--color-ink);
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+}
+
+@keyframes tb-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tb-bar-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tb-live {
+  0% { box-shadow: 0 0 0 0 rgb(143 214 176 / 0.6); }
+  70%, 100% { box-shadow: 0 0 0 8px rgb(143 214 176 / 0); }
+}
+
+@keyframes tb-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

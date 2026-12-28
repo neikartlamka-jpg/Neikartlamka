@@ -1,0 +1,34 @@
+{
+  "name": "@toumun/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts",
+    "./permissions": "./src/permissions.ts",
+    "./staff-passkey": "./src/staff-passkey.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "permissions:doc": "UPDATE_PERMISSIONS_DOC=1 vitest run src/permissions-doc.test.ts"
+  },
+  "dependencies": {
+    "@better-auth/passkey": "1.7.30",
+    "@simplewebauthn/server": "13.3.3",
+    "@toumun/db": "workspace:*",
+    "@toumun/domain": "workspace:*",
+    "@toumun/utils": "workspace:*",
+    "better-auth": "1.7.30",
+    "drizzle-orm": "0.45.4"
+  },
+  "devDependencies": {
+    "@toumun/config": "workspace:*",
+    "@types/node": "26.6.12",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

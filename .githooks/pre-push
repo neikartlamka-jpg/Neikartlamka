@@ -1,0 +1,3 @@
+#!/bin/sh
+# Same gates as CI's first job, before code leaves the machine. Skip once with `git push --no-verify`.
+pnpm lint && pnpm typecheck

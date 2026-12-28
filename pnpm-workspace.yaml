@@ -1,0 +1,38 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "e2e/*"
+
+# Supply-chain hardening (phase3plan.md §9). Only these packages may run install scripts.
+allowBuilds:
+  esbuild: true
+  sharp: true
+  "@parcel/watcher": true
+  unrs-resolver: true
+
+# Do not install versions published less than a day ago (gives time for malicious releases to be pulled).
+minimumReleaseAge: 1440
+# Refuse a package whose newer version lost its provenance/trusted-publisher signature.
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+
+# Advisories reviewed and accepted (26 Dec 2026, docs/security/internal-pen-test.md → dependency audit). Each is
+# unreachable in what we ship; listed by id, so any new advisory still fails `pnpm audit` in CI. Re-check monthly
+# and drop an entry as soon as the upstream package moves to the patched version (Renovate proposes it).
+audit:
+  ignore:
+    # domutils / css-what inside react-native-svg's CSS parser (phone apps): it only parses our own bundled icons.
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-67qx-9g9r-35qr
+    - GHSA-qx47-vpjg-465w
+    - GHSA-f3vc-4w2g-4762
+    - GHSA-5pwf-qwq7-cwxj
+    - GHSA-pvqx-4ghw-x6gp
+    - GHSA-4x64-245j-54h4
+    - GHSA-2xp8-p559-r942
+    - GHSA-9j36-46c5-8qff
+    # esbuild's dev server, pulled in only by drizzle-kit (a development tool; never runs in production).
+    - GHSA-67mh-4wv8-2f99
+    # minimatch inside Expo's build-time fingerprinting (runs on the build machine with our own patterns).
+    - GHSA-g3hv-75wg-m249
+    - GHSA-c859-jr93-m5j4

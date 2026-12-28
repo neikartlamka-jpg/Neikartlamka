@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the Cloudflare-only rule weekly
+
+[Timer]
+OnBootSec=2min
+OnCalendar=weekly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

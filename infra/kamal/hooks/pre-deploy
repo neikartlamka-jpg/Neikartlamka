@@ -1,0 +1,12 @@
+#!/bin/sh
+# Kamal pre-deploy hook (only the API config sets hooks_path, so this runs for `kamal deploy -c infra/kamal/deploy.yml`).
+# Runs the database migrations in a one-off container of the image version about to go live, before any
+# api/worker container is swapped. A failing migration aborts the deploy.
+set -eu
+echo "Running database migrations for $KAMAL_SERVICE_VERSION ..."
+kamal app exec \
+  --config-file "${KAMAL_CONFIG_FILE:-infra/kamal/deploy.yml}" \
+  ${KAMAL_DESTINATION:+--destination "$KAMAL_DESTINATION"} \
+  --primary --roles api \
+  --version "$KAMAL_VERSION" \
+  "node dist/migrate.js"

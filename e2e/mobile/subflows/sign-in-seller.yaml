@@ -1,0 +1,53 @@
+# Phone + OTP sign-in on the shared AuthFlow screen (src/components/auth-flow.tsx).
+# Starts on the sign-in screen ("Sign in to Seller Hub"); ends signed in, wherever the app goes next.
+# Run it only when the sign-in screen is showing (runFlow + when: visible): the API sends
+# about one code a minute per number, so signing in on every run would hit that limit.
+appId: in.toumunbazaar.seller
+name: Sign in as the demo seller (+919800000101)
+env:
+  PHONE: "+919800000101"
+  PHONE_LOCAL: "9800000101"
+---
+# "Mobile number" is the default method; select it in case the Email tab was left open.
+- tapOn:
+    text: "Mobile number"
+    index: 0
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "phone-input"
+    timeout: 20000
+- tapOn:
+    id: "phone-input"
+- eraseText: 12
+- inputText: ${PHONE_LOCAL}
+- tapOn: "Send code"
+
+# Step 2 of 2 appears once the API has accepted the number and stored the code.
+- extendedWaitUntil:
+    visible: "Enter the code"
+    timeout: 20000
+- runScript:
+    file: ../scripts/dev-otp.js
+    env:
+      PHONE: ${PHONE}
+- tapOn:
+    id: "otp-input"
+# The sixth digit verifies on its own; there is no need to press Verify.
+- inputText: ${output.otp}
+- extendedWaitUntil:
+    notVisible: "Enter the code"
+    timeout: 30000
+
+# Only for an account that hasn't agreed to the current Terms and Privacy Notice yet:
+# the "Create your NEIKart account" step (Agree and continue) or the "Before you continue"
+# gate (Continue). The seeded demo accounts normally skip this.
+- runFlow:
+    when:
+      visible: "I’m 18 or older and I agree to the Terms of Use and the Privacy Notice"
+    commands:
+      - tapOn: "I’m 18 or older and I agree to the Terms of Use and the Privacy Notice"
+      - tapOn: "Agree and continue|Continue"
+      - extendedWaitUntil:
+          notVisible: "I’m 18 or older and I agree to the Terms of Use and the Privacy Notice"
+          timeout: 20000

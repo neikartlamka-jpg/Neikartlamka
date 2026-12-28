@@ -1,0 +1,30 @@
+{
+  "name": "@toumun/utils",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./money": "./src/money.ts",
+    "./phone": "./src/phone.ts",
+    "./date": "./src/date.ts",
+    "./text": "./src/text.ts",
+    "./sentry": "./src/sentry.ts",
+    "./csp": "./src/csp.ts",
+    "./slip": "./src/slip.ts",
+    "./blurhash": "./src/blurhash.ts",
+    "./spec-labels": "./src/spec-labels.ts",
+    "./ad-viewability": "./src/ad-viewability.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@toumun/config": "workspace:*",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

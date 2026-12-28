@@ -1,0 +1,76 @@
+# Seller app: sign in as the Lalmuanpuii Store owner → Orders → accept the newest new order → mark it packed.
+# Run customer-app/place-cod-order.yaml first: it places the cash-on-delivery order handled here.
+# Orders are listed newest first, so the first card on each tab is the order the customer flow just placed.
+appId: in.toumunbazaar.seller
+name: Seller accepts and packs the new order
+tags:
+  - seller
+---
+# No clearState: a signed-in session from an earlier run is kept, so sign-in is skipped.
+- launchApp:
+    permissions:
+      notifications: allow
+
+# Development build: point it at Metro (skipped with -e SKIP_DEV_CLIENT=true).
+- runScript:
+    file: ../scripts/dev-client-link.js
+    env:
+      APP_SCHEME: toumunseller
+- runFlow:
+    when:
+      true: ${output.devClientLink != ''}
+    commands:
+      - openLink: ${output.devClientLink}
+      # First load of a development build: expo-dev-menu's intro sheet.
+      - tapOn:
+          text: "Continue"
+          optional: true
+
+# Either the seller tabs (signed in) or the sign-in screen. Bottom tabs: Android shows the
+# plain label; iOS reads "<label>, tab, n of 4".
+- extendedWaitUntil:
+    visible: "Orders(, tab.*)?|Sign in to Seller Hub"
+    timeout: 180000 # the first bundle can take a while to build
+- runFlow:
+    when:
+      visible: "Sign in to Seller Hub"
+    file: ../subflows/sign-in-seller.yaml
+# The app asks for notification permission after sign-in (granted at launch; this is a fallback).
+- tapOn:
+    text: "Allow"
+    optional: true
+
+# ---- Orders → New ----
+- extendedWaitUntil:
+    visible: "Orders(, tab.*)?"
+    timeout: 30000
+- tapOn: "Orders(, tab.*)?"
+# Chips: New · Preparing · Ready · History · Returns. "New" is the default; the order card's
+# status badge also reads "New", and the chip comes first on screen.
+- tapOn:
+    text: "New"
+    index: 0
+- extendedWaitUntil:
+    visible: "Accept order"
+    timeout: 30000
+- assertVisible: "Cash on delivery, rider collects ₹.*"
+- tapOn:
+    text: "Accept order"
+    index: 0
+
+# ---- Preparing → Mark as packed ----
+# An accepted order leaves New for Preparing.
+- tapOn: "Preparing"
+- extendedWaitUntil:
+    visible: "Mark as packed"
+    timeout: 30000
+- assertVisible: "Accepted"
+- tapOn:
+    text: "Mark as packed"
+    index: 0
+
+# Packed orders stay on Preparing, with "Ready for pickup" as the next step.
+- extendedWaitUntil:
+    visible: "Packed"
+    timeout: 30000
+- assertVisible: "Ready for pickup"

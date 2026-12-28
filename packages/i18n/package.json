@@ -1,0 +1,31 @@
+{
+  "name": "@toumun/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.tsx",
+    "./seller": "./src/seller.ts",
+    "./admin": "./src/admin.ts",
+    "./app": "./src/app.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  },
+  "devDependencies": {
+    "@toumun/config": "workspace:*",
+    "@toumun/domain": "workspace:*",
+    "@types/react": "19.3.4",
+    "eslint": "9.39.5",
+    "react": "19.3.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

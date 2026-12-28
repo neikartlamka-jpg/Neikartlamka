@@ -1,0 +1,308 @@
+@import "tailwindcss";
+@import "@toumun/tokens/theme.css";
+@import "@toumun/ui-web/styles.css";
+
+@source "../../../../packages/ui-web/src";
+
+/* The self-hosted Plex face from next/font replaces the family name. */
+@theme {
+  /* Customer site only: warm cotton paper instead of SaaS grey, tighter crafted radii (design spec §2).
+     Seller and admin keep the shared defaults. ink-3 on canvas is 5.6:1. */
+  --color-canvas: #f6f4ef;
+  --color-sunken: #ece8df;
+  --color-line: #e2ddd2;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --font-sans: var(--font-plex), "Noto Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+@utility container-page {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @media (width >= 48rem) { padding-inline: 1.5rem; }
+  @media (width >= 80rem) { padding-inline: 2rem; }
+}
+
+@keyframes tb-dialog {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Product page: gallery · title · buy box · delivery & seller · highlights · about & details.
+   One BuyBox, placed by area at every width. The details fill the space under the gallery, so the
+   gallery column never leaves an empty white block beside a tall buy column. */
+.pdp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "g" "h" "b" "i" "d" "x";
+  @media (width >= 64rem) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "g h" "g b" "x i" "x d";
+    grid-template-rows: auto auto auto 1fr;
+  }
+  @media (width >= 80rem) {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 20rem;
+    grid-template-areas: "g h a" "g i a" "x x a";
+    grid-template-rows: auto 1fr auto;
+  }
+}
+
+/* ── Home hero ─────────────────────────────────────────────────────────────
+   Text rises in, line by line; the maker's photo settles from a slight zoom. Once, under 0.8 s,
+   transform and opacity only. */
+@keyframes hero-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hero-photo {
+  from { opacity: 0; transform: scale(1.06); }
+  to { opacity: 1; transform: scale(1); }
+}
+.hero-rise {
+  animation: hero-rise 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+.hero-photo { animation: hero-photo 800ms cubic-bezier(0.23, 1, 0.32, 1) 80ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-rise, .hero-photo { animation: none; }
+}
+
+/* ══ Motion (design spec §6) ══════════════════════════════════════════════════════════════════
+   Motion explains where things went; it never decorates. Transform and opacity only.
+   Every rule below has a reduced-motion fallback at the end of this file. */
+
+/* ── Page transitions (React <ViewTransition>) ── */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-old(.page-fade) { animation: 150ms var(--ease-out-strong) both vt-fade reverse; }
+::view-transition-new(.page-fade) { animation: 220ms var(--ease-out-strong) 60ms both vt-fade; }
+::view-transition-old(.nav-forward) {
+  --vt-x: -12px;
+  animation: 150ms var(--ease-out-strong) both vt-fade reverse, 150ms var(--ease-out-strong) both vt-slide reverse;
+}
+::view-transition-new(.nav-forward) {
+  --vt-x: 12px;
+  animation: 220ms var(--ease-out-strong) 60ms both vt-fade, 280ms var(--ease-out-strong) both vt-slide;
+}
+::view-transition-old(.nav-back) {
+  --vt-x: 12px;
+  animation: 150ms var(--ease-out-strong) both vt-fade reverse, 150ms var(--ease-out-strong) both vt-slide reverse;
+}
+::view-transition-new(.nav-back) {
+  --vt-x: -12px;
+  animation: 220ms var(--ease-out-strong) 60ms both vt-fade, 280ms var(--ease-out-strong) both vt-slide;
+}
+/* Card photo → product gallery. */
+::view-transition-group(.morph) { animation-duration: 280ms; animation-timing-function: var(--ease-in-out-move); }
+::view-transition-group(*.morph) { border-radius: var(--radius-sm); overflow: clip; }
+/* The chrome stays put while the page changes underneath it. */
+::view-transition-group(site-header),
+::view-transition-group(site-tabs),
+::view-transition-group(site-cartbar) { animation: none; z-index: 100; }
+::view-transition-old(site-header), ::view-transition-old(site-tabs), ::view-transition-old(site-cartbar) { display: none; }
+::view-transition-new(site-header), ::view-transition-new(site-tabs), ::view-transition-new(site-cartbar) { animation: none; }
+@keyframes vt-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vt-slide { from { transform: translateX(var(--vt-x)); } to { transform: none; } }
+
+/* ── Sticky header: the shadow fades in over the first 64 px of scroll. No JS. ── */
+.header-shadow::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 12px;
+  transform: translateY(100%);
+  pointer-events: none;
+  background: linear-gradient(rgb(22 26 24 / 0.1), transparent);
+  opacity: 0;
+}
+@supports (animation-timeline: scroll()) {
+  .header-shadow::after {
+    animation: tb-appear linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 64px;
+  }
+}
+@keyframes tb-appear { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Cards: lift on desktop hover only; press scale on touch. ── */
+.card-lift {
+  transition: transform var(--duration-state) var(--ease-out-strong), box-shadow var(--duration-state) var(--ease-out-strong);
+}
+@media (hover: hover) and (pointer: fine) {
+  .card-lift:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+}
+@media (hover: none) {
+  .card-lift:active { transform: scale(0.985); transition-duration: var(--duration-press); }
+}
+
+/* ── Images fade in once decoded (the loom tile shows underneath until then). ── */
+.img-fade { opacity: 0; transition: opacity var(--duration-enter) var(--ease-out-strong); }
+.img-fade[data-loaded] { opacity: 1; }
+/* Without JS, or before hydration on a cached image, never hide a photo. */
+@media (scripting: none) { .img-fade { opacity: 1; } }
+
+/* ── Skeleton: appears only after 300 ms (no flash on fast loads), then a slow shimmer on loom. ── */
+.skel-delay { animation: tb-appear 1ms 300ms both; }
+.shimmer { position: relative; overflow: hidden; background: var(--color-loom); }
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  animation: tb-shimmer 1.4s linear infinite;
+}
+@keyframes tb-shimmer { to { transform: translateX(100%); } }
+
+/* ── Add to cart: label cross-fade, cart badge bump, quantity slide. ── */
+@keyframes badge-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+.badge-bump { animation: badge-bump 300ms var(--ease-out-strong); }
+@keyframes qty-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes qty-down { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.qty-up { animation: qty-up 150ms var(--ease-out-strong); }
+.qty-down { animation: qty-down 150ms var(--ease-out-strong); }
+.swap-in { animation: tb-appear var(--duration-state) var(--ease-out-strong); }
+
+/* ── Bars and toasts enter from below with @starting-style. ── */
+.bar-enter {
+  transition: opacity var(--duration-enter) var(--ease-out-strong), transform var(--duration-enter) var(--ease-out-strong);
+  @starting-style { opacity: 0; transform: translateY(16px); }
+}
+
+/* ── Sheets (native <dialog>): bottom sheet on phones, centred card from md up. ── */
+dialog.sheet {
+  opacity: 0;
+  transform: translateY(100%);
+  transition:
+    opacity 200ms var(--ease-sheet),
+    transform 200ms var(--ease-sheet),
+    display 200ms allow-discrete,
+    overlay 200ms allow-discrete;
+}
+dialog.sheet[open] {
+  opacity: 1;
+  transform: none;
+  transition-duration: 280ms;
+  @starting-style { opacity: 0; transform: translateY(100%); }
+}
+dialog.sheet::backdrop {
+  background: rgb(22 26 24 / 0);
+  transition: background-color 200ms linear, display 200ms allow-discrete, overlay 200ms allow-discrete;
+}
+dialog.sheet[open]::backdrop {
+  background: rgb(22 26 24 / 0.4);
+  @starting-style { background: rgb(22 26 24 / 0); }
+}
+@media (width < 48rem) {
+  dialog.sheet {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 85dvh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+@media (width >= 48rem) {
+  dialog.sheet { transform: translateY(8px) scale(0.98); }
+  dialog.sheet[open] {
+    transform: none;
+    @starting-style { transform: translateY(8px) scale(0.98); }
+  }
+}
+
+/* ── Popovers (mega-menu, account menu): fade + 4 px drop, 180 ms. Esc closes instantly. ── */
+.pop {
+  transition:
+    opacity var(--duration-state) var(--ease-out-strong),
+    transform var(--duration-state) var(--ease-out-strong),
+    display var(--duration-state) allow-discrete;
+}
+.pop[data-open="false"] { display: none; opacity: 0; transform: translateY(-4px); transition-duration: 0ms; }
+.pop[data-open="true"] {
+  display: block;
+  opacity: 1;
+  transform: none;
+  @starting-style { opacity: 0; transform: translateY(-4px); }
+}
+
+/* ── Scroll reveal: only the maker story blocks, never product grids. ── */
+@supports (animation-timeline: view()) {
+  .story-reveal {
+    animation: tb-rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 25%;
+  }
+}
+
+/* ── The one delight: the selvedge weaves across the order-placed screen. ── */
+.selvedge-weave { animation: selvedge-weave 900ms var(--ease-in-out-move) both; }
+@keyframes selvedge-weave { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.check-draw { stroke-dasharray: 40; animation: check-draw 400ms var(--ease-out-strong) 850ms both; }
+@keyframes check-draw { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
+.after-weave { animation: tb-appear var(--duration-enter) var(--ease-out-strong) 1100ms both; }
+
+/* ── Reduced motion: things still change, nothing travels. ── */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .card-lift, .card-lift:hover, .card-lift:active { transform: none !important; transition: none; }
+  .shimmer::after { animation: none; display: none; }
+  .badge-bump, .qty-up, .qty-down, .swap-in { animation: none; }
+  .selvedge-weave, .check-draw, .after-weave, .story-reveal { animation: none; clip-path: none; stroke-dashoffset: 0; opacity: 1; }
+  .img-fade { transition: none; }
+  dialog.sheet, dialog.sheet::backdrop, .pop, .bar-enter { transition: none; }
+}
+
+/* Phone filter sheet (a <details>): slides up and the backdrop fades in when opened. */
+.sheet-panel {
+  transition: transform var(--duration-move) var(--ease-sheet);
+  @starting-style { transform: translateY(100%); }
+}
+.sheet-backdrop {
+  transition: opacity 200ms linear;
+  @starting-style { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel, .sheet-backdrop { transition: none; }
+}
+
+/* Sign-in: tab switch cross-fades (150 ms); a new step slides 12 px in and fades. */
+@keyframes tb-step-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+.tab-in { animation: tb-appear 150ms var(--ease-out-strong); }
+.step-in { animation: tb-step-in var(--duration-enter) var(--ease-out-strong); }
+@media (prefers-reduced-motion: reduce) {
+  .tab-in, .step-in { animation: none; }
+}
+
+/* Live order tracking: a part whose status just changed fades its new state in and glows once (no motion when reduced). */
+@keyframes tb-status-in { from { opacity: 0.35; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes tb-status-glow { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-navy) 28%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+.status-changed { animation: tb-status-in 320ms var(--ease-out-strong), tb-status-glow 1200ms var(--ease-out-strong); }
+@media (prefers-reduced-motion: reduce) {
+  .status-changed { animation: none; }
+}
+
+/* Wishlist heart: fills with a 160 ms scale 1 → 1.12 → 1. No particles; no motion when reduced. */
+@keyframes heart-pop { 0% { transform: scale(1); } 50% { transform: scale(1.12); } 100% { transform: scale(1); } }
+.heart-pop { animation: heart-pop 160ms var(--ease-out-strong); }
+@media (prefers-reduced-motion: reduce) {
+  .heart-pop { animation: none; }
+}
+
+/* Italic text uses the italic Plex face (loaded on demand, see layout.tsx). */
+:where(.italic, em, i, blockquote.italic) {
+  font-family: var(--font-plex-italic), var(--font-sans);
+}

@@ -1,0 +1,4 @@
+{
+  "extends": "@toumun/config/tsconfig/node.json",
+  "include": ["src"]
+}

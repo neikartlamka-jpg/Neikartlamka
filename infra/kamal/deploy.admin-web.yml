@@ -1,0 +1,63 @@
+# Kamal 2 — NEIKart admin-web (Next.js standalone, staging).
+# Run from the repo root:  kamal deploy -c infra/kamal/deploy.admin-web.yml
+# NEXT_PUBLIC_* are build args (inlined into the browser bundle; public values only). See infra/kamal/README.md.
+
+service: neikart-admin-web
+image: <%= ENV.fetch("KAMAL_REGISTRY_NAMESPACE", "neikart") %>/neikart-admin-web
+
+servers:
+  web:
+    hosts:
+      - 203.0.113.10
+    # Container hardening (phase3plan.md section 8): read-only filesystem except Next's cache (a small in-memory
+    # mount), no Linux capabilities, no privilege escalation; the image runs as user "node". Tested on the web image:
+    # pages, search, sitemap and generated share images all work with exactly these options.
+    options:
+      read-only: true
+      tmpfs: /app/apps/admin-web/.next/cache:rw,noexec,nosuid,size=256m,uid=1000,gid=1000
+      cap-drop: all
+      security-opt: no-new-privileges
+
+proxy:
+  ssl: true
+  host: admin.staging.example.com
+  app_port: 3002
+  healthcheck:
+    # Static file served without auth or an API call; under the hidden admin path.
+    path: /adminowner/icon.png
+    interval: 3
+    timeout: 3
+
+registry:
+  server: <%= ENV.fetch("KAMAL_REGISTRY_SERVER", "ghcr.io") %>
+  username: <%= ENV["KAMAL_REGISTRY_USERNAME"] %>
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+builder:
+  arch: amd64
+  context: .
+  dockerfile: infra/docker/next.Dockerfile
+  args:
+    APP: admin-web
+    PORT: 3002
+    NEXT_PUBLIC_SITE_URL: https://admin.staging.example.com
+    NEXT_PUBLIC_API_URL: https://api.staging.example.com
+    NEXT_PUBLIC_MEDIA_URL: https://media.staging.example.com
+    NEXT_PUBLIC_SELLER_URL: https://seller.staging.example.com
+    NEXT_PUBLIC_ADMIN_URL: https://admin.staging.example.com
+    # Hidden panel path; must match ADMIN_BASE_PATH in the API env. Pick your own.
+    ADMIN_BASE_PATH: /adminowner
+    NEXT_PUBLIC_SUPPORT_EMAIL: support@staging.example.com
+    NEXT_PUBLIC_SUPPORT_WHATSAPP: ""
+    NEXT_PUBLIC_SENTRY_DSN: <%= ENV["NEXT_PUBLIC_SENTRY_DSN"] %>
+
+env:
+  clear:
+    NODE_ENV: production
+    PORT: 3002
+    # Server-side calls from Next to the API.
+    API_URL: https://api.staging.example.com
+  secret:
+    - INTERNAL_API_TOKEN
+    - SENTRY_DSN

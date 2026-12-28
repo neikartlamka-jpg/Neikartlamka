@@ -1,0 +1,47 @@
+# Keep the Docker build context small and free of secrets.
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/out
+**/build
+**/coverage
+**/*.tsbuildinfo
+**/.expo
+**/.expo-shared
+**/web-build
+apps/*/android
+apps/*/ios
+
+# Secrets and local env (never baked into an image; Kamal injects env at run time)
+**/.env
+**/.env.*
+!.env.example
+.kamal
+infra/kamal/secrets*
+!infra/kamal/secrets.example
+**/*.pem
+**/*.key
+**/*.p8
+**/*.p12
+**/*.jks
+**/*.mobileprovision
+
+# Local data and tooling
+apps/api/.media
+apps/api/.kyc
+.git
+.github
+.claude
+.codex
+.cursor
+.21st
+.mcp.json
+CLAUDE.local.md
+.DS_Store
+*.log
+
+# Tests and reports
+**/test-results
+**/playwright-report
+**/.lighthouseci

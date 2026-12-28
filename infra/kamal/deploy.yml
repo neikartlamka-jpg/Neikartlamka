@@ -1,0 +1,165 @@
+# Kamal 2 — NEIKart API + pg-boss worker (staging), plus the Postgres and Valkey accessories.
+# Run from the repo root:  kamal deploy -c infra/kamal/deploy.yml
+# The three Next sites have their own files (deploy.web.yml, deploy.seller-web.yml, deploy.admin-web.yml):
+# Kamal deploys one service (one image) per config file. See infra/kamal/README.md.
+#
+# Replace every *.example.com host and 203.0.113.x address (documentation range) before the first deploy.
+
+service: neikart-api
+image: <%= ENV.fetch("KAMAL_REGISTRY_NAMESPACE", "neikart") %>/neikart-api
+
+# Primary role is "api" (gets kamal-proxy and TLS); "worker" runs the same image with a different command.
+primary_role: api
+servers:
+  api:
+    hosts:
+      - 203.0.113.10
+    # Container hardening (phase3plan.md section 8): read-only filesystem (photos go to the /data volume or R2, temp
+    # files to a small /tmp), no Linux capabilities, no privilege escalation. The image already runs as user "node".
+    # Tested: /up, API reads and the worker all run with exactly these options.
+    options:
+      read-only: true
+      tmpfs: /tmp:rw,noexec,nosuid,size=64m
+      cap-drop: all
+      security-opt: no-new-privileges
+  worker:
+    hosts:
+      - 203.0.113.10
+    cmd: node dist/worker.js
+    proxy: false
+    env:
+      secret:
+        # The worker logs in as its own database role (infra/postgres/roles.sql, ADR 019).
+        - DATABASE_URL:WORKER_DATABASE_URL
+    options:
+      # The image's HEALTHCHECK probes the HTTP /up route, which the worker does not serve.
+      no-healthcheck: true
+      read-only: true
+      tmpfs: /tmp:rw,noexec,nosuid,size=64m
+      cap-drop: all
+      security-opt: no-new-privileges
+
+proxy:
+  ssl: true
+  host: api.staging.example.com
+  app_port: 4000
+  healthcheck:
+    path: /up
+    interval: 3
+    timeout: 3
+
+registry:
+  server: <%= ENV.fetch("KAMAL_REGISTRY_SERVER", "ghcr.io") %>
+  username: <%= ENV["KAMAL_REGISTRY_USERNAME"] %>
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+builder:
+  arch: amd64
+  # Build from the working tree (the repo is not a git checkout, so Kamal's default git-archive context can't be used).
+  context: .
+  dockerfile: infra/docker/api.Dockerfile
+
+# Migrations run from the pre-deploy hook in infra/kamal/hooks (node dist/migrate.js, same image version).
+hooks_path: infra/kamal/hooks
+
+volumes:
+  # Local-disk photos and seller papers (only used while STORAGE_DRIVER=local; staging should use S3/R2).
+  - neikart_api_data:/data
+
+env:
+  clear:
+    NODE_ENV: production
+    PORT: 4000
+    API_URL: https://api.staging.example.com
+    WEB_URL: https://staging.example.com
+    SELLER_WEB_URL: https://seller.staging.example.com
+    ADMIN_URL: https://admin.staging.example.com
+    ADMIN_BASE_PATH: /adminowner
+    # KYC document virus scan (apps/api/src/lib/virus-scan.ts): the clamav accessory below, on the kamal network.
+    CLAMAV_HOST: neikart-api-clamav
+    CLAMAV_PORT: 3310
+    COOKIE_DOMAIN: .staging.example.com
+    CASHFREE_ENV: sandbox
+    STORAGE_DRIVER: s3
+    S3_REGION: auto
+    S3_BUCKET: neikart-staging-media
+    S3_KYC_BUCKET: neikart-staging-kyc
+    # Write-once bucket (bucket lock, 1 year) for the hourly audit-chain anchors (infra/runbooks/audit-anchors.md).
+    S3_AUDIT_BUCKET: neikart-staging-audit
+    MEDIA_PUBLIC_URL: https://media.staging.example.com
+    EMAIL_FROM: "NEIKart <orders@staging.example.com>"
+  secret:
+    - DATABASE_URL
+    # Owner login, read only by dist/migrate.js in the pre-deploy hook (the server never uses it).
+    - MIGRATE_DATABASE_URL
+    - VALKEY_URL
+    - BETTER_AUTH_SECRET
+    # Shared with the websites so rate limits count each shopper
+    - INTERNAL_API_TOKEN
+    # Cashfree Payments (checkout/refunds) — blank pair = built-in payment simulator
+    - CASHFREE_APP_ID
+    - CASHFREE_SECRET_KEY
+    - CASHFREE_WEBHOOK_SECRET
+    # The old webhook secret during a rotation (infra/runbooks/leaked-secret.md); blank otherwise.
+    - CASHFREE_WEBHOOK_SECRET_PREVIOUS
+    # Cashfree Payouts (seller bank checks/transfers)
+    - CASHFREE_PAYOUT_CLIENT_ID
+    - CASHFREE_PAYOUT_CLIENT_SECRET
+    - S3_ENDPOINT
+    - S3_ACCESS_KEY_ID
+    - S3_SECRET_ACCESS_KEY
+    - MSG91_AUTH_KEY
+    - MSG91_OTP_TEMPLATE_ID
+    - MSG91_WEBHOOK_SECRET
+    - MSG91_WEBHOOK_SECRET_PREVIOUS
+    # WhatsApp Cloud API (blank = WhatsApp off) and push keys
+    - WHATSAPP_ACCESS_TOKEN
+    - WHATSAPP_APP_SECRET
+    - WHATSAPP_APP_SECRET_PREVIOUS
+    - WHATSAPP_VERIFY_TOKEN
+    - EXPO_ACCESS_TOKEN
+    - VAPID_PRIVATE_KEY
+    - SMTP_URL
+    - GOOGLE_CLIENT_ID
+    - GOOGLE_CLIENT_SECRET
+    - TURNSTILE_SITE_KEY
+    - TURNSTILE_SECRET_KEY
+    - ADMIN_EMAIL
+    - ADMIN_PASSWORD_HASH
+    - SENTRY_DSN
+
+accessories:
+  postgres:
+    # PostgreSQL 18 + PostGIS 3.6 (same major versions as infra/postgres/Dockerfile used in development).
+    image: postgis/postgis:18-3.6
+    host: 203.0.113.10
+    # Bound to localhost only: reach it from your machine with an SSH tunnel. Apps use the kamal network
+    # (hostname neikart-api-postgres).
+    port: "127.0.0.1:5432:5432"
+    env:
+      clear:
+        POSTGRES_USER: neikart
+        POSTGRES_DB: neikart
+      secret:
+        - POSTGRES_PASSWORD
+    files:
+      # Creates the extensions the schema needs, on first start of an empty data volume.
+      - infra/postgres/init/001-extensions.sql:/docker-entrypoint-initdb.d/001-extensions.sql
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql/<major>/ (same mount as docker-compose.yml).
+      - neikart_pgdata:/var/lib/postgresql
+  clamav:
+    # clamd for KYC uploads. Not published on the host; the API reaches it on the kamal network. It refreshes its
+    # signatures itself (freshclam). Pin the digest of the tag you test with before going live.
+    image: clamav/clamav:1.4
+    host: 203.0.113.10
+    volumes:
+      - neikart_clamav:/var/lib/clamav
+  valkey:
+    image: valkey/valkey:9-alpine
+    host: 203.0.113.10
+    port: "127.0.0.1:6379:6379"
+    cmd: valkey-server --appendonly yes
+    volumes:
+      - neikart_valkeydata:/data

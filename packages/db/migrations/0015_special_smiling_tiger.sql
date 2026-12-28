@@ -1,0 +1,2 @@
+ALTER TABLE "products" ADD COLUMN "made_to_order_days" smallint;--> statement-breakpoint
+ALTER TABLE "products" ADD CONSTRAINT "products_made_to_order_days_ck" CHECK ("products"."made_to_order_days" is null or "products"."made_to_order_days" between 1 and 60);
