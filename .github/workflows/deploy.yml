@@ -104,6 +104,8 @@ jobs:
           SERVER_IP: ${{ vars.SERVER_IP }}
         run: |
           ssh "deploy@$SERVER_IP" 'docker network inspect kamal >/dev/null 2>&1 || docker network create kamal'
+          # kamal-proxy logs to journald like everything else (Kamal's default max-size option is a json-file option).
+          kamal proxy boot_config set -c infra/kamal/deploy.yml --log-max-size="" --docker-options="log-driver=journald"
           for a in postgres valkey clamav; do
             if ssh "deploy@$SERVER_IP" "docker ps -a --format '{{.Names}}' | grep -qx neikart-api-$a"; then
               echo "$a already exists"
