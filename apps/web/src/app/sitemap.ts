@@ -48,24 +48,35 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl("/shops"), changeFrequency: "daily", priority: 0.8 },
     { url: absoluteUrl("/sell"), changeFrequency: "monthly", priority: 0.5 },
     { url: absoluteUrl("/help"), changeFrequency: "monthly", priority: 0.4 },
-    ...LEGAL.map((s) => ({
-      url: absoluteUrl(`/legal/${s}`),
-      changeFrequency: "yearly" as const,
-      priority: 0.2,
-    })),
   ];
 
-  const [categories, shops, products] = await Promise.all([
+  const [categories, shops, products, legal] = await Promise.all([
     api.catalog
       .categories({})
       .then(flatten)
       .catch(() => []),
     api.catalog.stores({}).catch(() => []),
     allProducts().catch(() => []),
+    // Only the policies that are published: an unpublished one is a "not found" page and has no place here.
+    Promise.all(
+      LEGAL.map((slug) =>
+        api.content
+          .page({ slug })
+          .then(() => slug)
+          .catch(() => null),
+      ),
+    ),
   ]);
 
   return [
     ...staticPages,
+    ...legal
+      .filter((slug): slug is string => slug !== null)
+      .map((slug) => ({
+        url: absoluteUrl(`/legal/${slug}`),
+        changeFrequency: "yearly" as const,
+        priority: 0.2,
+      })),
     ...categories.map((c) => ({
       url: absoluteUrl(c.href),
       changeFrequency: "daily" as const,

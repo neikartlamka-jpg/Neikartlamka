@@ -11,7 +11,11 @@ import { getT } from "@/lib/prefs";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return { title: t("footer.shopsNearYou"), alternates: { canonical: "/shops" } };
+  return {
+    title: t("footer.shopsNearYou"),
+    description: t("web.shops.metaDescription"),
+    alternates: { canonical: "/shops" },
+  };
 }
 
 const FILTERS = [

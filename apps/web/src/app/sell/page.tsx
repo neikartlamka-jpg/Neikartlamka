@@ -15,10 +15,16 @@ import { getT } from "@/lib/prefs";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return { title: t("web.header.sell"), alternates: { canonical: "/sell" } };
+  return {
+    title: t("web.header.sell"),
+    description: t("web.sell.metaDescription"),
+    alternates: { canonical: "/sell" },
+  };
 }
 
 const SELLER_URL = process.env.NEXT_PUBLIC_SELLER_URL ?? "http://localhost:3001";
+// "Start selling" is for shops without an account yet: straight to registration, not the sign-in page.
+const SELLER_SIGNUP = `${SELLER_URL}/signup`;
 
 const FACTS = [1, 2, 3, 4] as const;
 const STEPS = [
@@ -55,7 +61,7 @@ export default async function SellPage() {
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
             <a
-              href={SELLER_URL}
+              href={SELLER_SIGNUP}
               className="inline-flex h-12 items-center rounded-sm bg-surface px-5 text-body font-semibold text-navy transition-colors hover:bg-navy-subtle"
             >
               {t("web.sell.start")}
@@ -168,7 +174,7 @@ export default async function SellPage() {
             {t("web.sell.ctaBody")}
           </p>
         </div>
-        <a href={SELLER_URL} className={buttonClass({ size: "lg" })}>
+        <a href={SELLER_SIGNUP} className={buttonClass({ size: "lg" })}>
           {t("web.sell.start")}
         </a>
       </section>

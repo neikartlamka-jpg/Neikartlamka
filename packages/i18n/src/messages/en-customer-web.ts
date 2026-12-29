@@ -46,6 +46,7 @@ export const customerWeb = {
   "web.header.moreCategories": "categories",
   "web.header.allShops": "All shops",
   "web.header.sell": "Sell on NEIKart",
+  "web.sell.metaDescription": "Open your Lamka shop on NEIKart: list your products, take orders online and get paid weekly to your bank. No joining or listing fee; commission from 4% on groceries.",
   "web.header.notificationsUnread": "Notifications, {count} unread",
   "web.header.shopAll": "Shop all {category}",
   "web.header.browseAll": "Browse everything in {category}.",
@@ -172,6 +173,7 @@ export const customerWeb = {
   "web.shops.openNow": "Open now",
   "web.shops.crumb": "Shops",
   "web.shops.title": "Shops near {place}",
+  "web.shops.metaDescription": "Every shop on NEIKart in Churachandpur (Lamka): groceries, handloom, electronics and more, with delivery times and ratings.",
   "web.shops.summary":
     "{count, plural, one {# shop delivers} other {# shops deliver}} to {pincode} · {open} open now",
   "web.shops.verified": "Every shop visited in person, GSTIN on its page",

@@ -40,6 +40,7 @@ export const customerWebHi: Catalogue = {
   "web.header.moreCategories": "श्रेणियाँ",
   "web.header.allShops": "सभी दुकानें",
   "web.header.sell": "NEIKart पर बेचें",
+  "web.sell.metaDescription": "अपनी लमका की दुकान NEIKart पर खोलें: उत्पाद जोड़ें, ऑनलाइन ऑर्डर लें और हर हफ़्ते सीधे अपने बैंक खाते में भुगतान पाएँ। जुड़ने या लिस्टिंग का कोई शुल्क नहीं; किराने पर कमीशन 4% से।",
   "web.header.notificationsUnread": "सूचनाएँ, {count} बिना पढ़ी",
   "web.header.shopAll": "सारे {category} देखें",
   "web.header.browseAll": "{category} में सब कुछ देखें।",
@@ -154,6 +155,7 @@ export const customerWebHi: Catalogue = {
   "web.shops.openNow": "अभी खुली",
   "web.shops.crumb": "दुकानें",
   "web.shops.title": "{place} के पास की दुकानें",
+  "web.shops.metaDescription": "चुराचांदपुर (लमका) में NEIKart की सभी दुकानें: किराना, हथकरघा, इलेक्ट्रॉनिक्स और बहुत कुछ, डिलीवरी समय और रेटिंग के साथ।",
   "web.shops.summary":
     "{count, plural, one {# दुकान} other {# दुकानें}} {pincode} पर डिलीवर करती हैं · {open} अभी खुली",
   "web.shops.verified": "हर दुकान की खुद जाँच की गई, GSTIN उसके पेज पर",

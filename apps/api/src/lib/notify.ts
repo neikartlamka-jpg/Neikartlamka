@@ -65,6 +65,12 @@ export async function sendEmail(
   text: string,
   attachments?: EmailAttachment[],
 ): Promise<void> {
+  if (!transport && env.NODE_ENV === "production") {
+    // No mailer yet: say so, but never print the recipient or the body. Bodies hold sign-in and reset links and
+    // personal details, which must not land in the server log (phase3plan.md: no PII in logs).
+    console.warn(`[email] not sent, SMTP_URL is not set: ${JSON.stringify(subject)}`);
+    return;
+  }
   const message = await emailMessage(to, subject, text, attachments);
   if (!transport) {
     const files = attachments?.length
