@@ -36,3 +36,8 @@ audit:
     # minimatch inside Expo's build-time fingerprinting (runs on the build machine with our own patterns).
     - GHSA-g3hv-75wg-m249
     - GHSA-c859-jr93-m5j4
+
+# Patched versions forced for vulnerable transitive dependencies (exact pins). Drop once upstream ships them.
+overrides:
+  # Expo's CLI (phone app tooling) pulls node-forge 1.4.x: GHSA host-name check and base64 signature advisories.
+  node-forge: 1.5.0

@@ -64,7 +64,6 @@ builder:
     NEXT_PUBLIC_SELLER_URL: https://seller.neikart.in
     NEXT_PUBLIC_ADMIN_URL: https://admin.neikart.in
     NEXT_PUBLIC_SUPPORT_EMAIL: support@neikart.in
-    NEXT_PUBLIC_SUPPORT_WHATSAPP: ""
     NEXT_PUBLIC_SENTRY_DSN: <%= ENV["NEXT_PUBLIC_SENTRY_DSN"] %>
 
 env:

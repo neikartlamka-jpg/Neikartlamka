@@ -10,11 +10,12 @@
   },
   "scripts": {
     "generate": "drizzle-kit generate && node scripts/fix-migrations.mjs",
-    "migrate": "tsx src/migrate.ts",
-    "seed": "tsx src/seed/index.ts",
-    "legal:sync": "tsx src/seed/sync-legal.ts",
+    "migrate": "tsx --env-file-if-exists=../../.env src/migrate.ts",
+    "seed": "tsx --env-file-if-exists=../../.env src/seed/index.ts",
+    "reference": "tsx --env-file-if-exists=../../.env src/seed/reference.ts",
+    "legal:sync": "tsx --env-file-if-exists=../../.env src/seed/sync-legal.ts",
     "legal:export": "tsx scripts/export-legal.ts",
-    "reset": "tsx src/reset.ts && pnpm migrate && pnpm seed",
+    "reset": "tsx --env-file-if-exists=../../.env src/reset.ts && pnpm migrate && pnpm seed",
     "studio": "drizzle-kit studio",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint ."

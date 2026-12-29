@@ -51,6 +51,8 @@ ENV NODE_ENV=production PORT=4000 \
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
 # Local-disk storage (STORAGE_DRIVER=local) lives on a volume; production uses S3/R2.
+# The app never runs npm/npx/corepack; removing them drops their bundled packages (e.g. a vulnerable tar) from the image.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 RUN mkdir -p /data/media /data/kyc && chown -R node:node /data
 VOLUME ["/data"]
 USER node

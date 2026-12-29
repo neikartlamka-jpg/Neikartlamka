@@ -44,7 +44,6 @@ ARG NEXT_PUBLIC_ADMIN_URL
 ARG ADMIN_BASE_PATH=/adminowner
 ARG NEXT_PUBLIC_SENTRY_DSN
 ARG NEXT_PUBLIC_SUPPORT_EMAIL
-ARG NEXT_PUBLIC_SUPPORT_WHATSAPP
 ENV NODE_ENV=production \
     NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
     NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
@@ -53,8 +52,7 @@ ENV NODE_ENV=production \
     NEXT_PUBLIC_ADMIN_URL=${NEXT_PUBLIC_ADMIN_URL} \
     ADMIN_BASE_PATH=${ADMIN_BASE_PATH} \
     NEXT_PUBLIC_SENTRY_DSN=${NEXT_PUBLIC_SENTRY_DSN} \
-    NEXT_PUBLIC_SUPPORT_EMAIL=${NEXT_PUBLIC_SUPPORT_EMAIL} \
-    NEXT_PUBLIC_SUPPORT_WHATSAPP=${NEXT_PUBLIC_SUPPORT_WHATSAPP}
+    NEXT_PUBLIC_SUPPORT_EMAIL=${NEXT_PUBLIC_SUPPORT_EMAIL}
 RUN pnpm --filter "@toumun/${APP}" build && \
     mkdir -p /out && \
     cp -r apps/${APP}/.next/standalone/. /out/ && \
@@ -70,6 +68,8 @@ ARG ADMIN_BASE_PATH=/adminowner
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=${PORT} APP=${APP} ADMIN_BASE_PATH=${ADMIN_BASE_PATH}
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
+# The app never runs npm/npx/corepack; removing them drops their bundled packages (e.g. a vulnerable tar) from the image.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 USER node
 EXPOSE ${PORT}
 # /icon.png is a static file every app serves without auth or an API call.

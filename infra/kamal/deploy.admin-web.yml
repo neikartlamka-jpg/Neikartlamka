@@ -64,7 +64,6 @@ builder:
     # Hidden panel path; must match ADMIN_BASE_PATH in the API env. Pick your own.
     ADMIN_BASE_PATH: /adminowner
     NEXT_PUBLIC_SUPPORT_EMAIL: support@neikart.in
-    NEXT_PUBLIC_SUPPORT_WHATSAPP: ""
     NEXT_PUBLIC_SENTRY_DSN: <%= ENV["NEXT_PUBLIC_SENTRY_DSN"] %>
 
 env:

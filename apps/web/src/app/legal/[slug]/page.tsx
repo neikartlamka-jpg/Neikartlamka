@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { cache } from "react";
 import { CaretRight, Lifebuoy, Warning } from "@phosphor-icons/react/ssr";
 import { safe } from "@toumun/api-client";
@@ -10,6 +8,8 @@ import { formatDate } from "@toumun/utils/date";
 import { api } from "@/lib/api";
 import { Markdown } from "@/lib/markdown";
 import { getT } from "@/lib/prefs";
+// Bundled with the site (the docs/ folder is not part of the repo or the image).
+import photoCredits from "@/content/photo-credits.json";
 
 const NAV = [
   ["terms", "footer.terms"],
@@ -30,10 +30,7 @@ interface Credit {
   photographer: string;
 }
 
-const loadCredits = cache(async (): Promise<Credit[]> => {
-  const file = path.join(process.cwd(), "../../docs/design/demo-photo-credits.json");
-  return JSON.parse(await readFile(file, "utf8")) as Credit[];
-});
+const loadCredits = cache(async (): Promise<Credit[]> => photoCredits as Credit[]);
 
 const load = cache(async (slug: string) => {
   if (slug === "credits")
