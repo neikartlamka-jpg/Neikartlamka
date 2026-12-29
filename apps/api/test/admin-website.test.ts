@@ -509,9 +509,9 @@ describe("policy pages", () => {
     returnsPage = pages.find((p) => p.slug === "returns")!;
   });
 
-  it("the Terms are a draft, not in force, until staff publish them", async () => {
-    expect(terms).toMatchObject({ inForce: false, hasDraft: false, href: "/legal/terms" });
-    expect((await ok<{ inForce: boolean }>("content.page", { slug: "terms" })).inForce).toBe(false);
+  it("the Terms are NEIKart's own text, in force as synced", async () => {
+    expect(terms).toMatchObject({ inForce: true, hasDraft: false, href: "/legal/terms" });
+    expect((await ok<{ inForce: boolean }>("content.page", { slug: "terms" })).inForce).toBe(true);
     expect((await ok<{ inForce: boolean }>("content.page", { slug: "privacy" })).inForce).toBe(true);
     expect(await meConsent(early.token)).toBe(false);
   });

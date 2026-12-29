@@ -211,7 +211,16 @@ jobs:
         if: inputs.rollback_to == ''
         env:
           APP: ${{ matrix.app }}
-        run: kamal deploy -c "infra/kamal/deploy.$APP.yml"
+        # The server's firewall allows only a few new SSH connections a minute (ufw limit 22), and the three sites
+        # deploy at once: start them a little apart, and retry once after a pause if a connection still times out.
+        run: |
+          case "$APP" in seller-web) sleep 30 ;; admin-web) sleep 60 ;; esac
+          cfg="infra/kamal/deploy.$APP.yml"
+          kamal deploy -c "$cfg" && exit 0
+          echo "::warning::Deploy of $APP failed once (often an SSH connection limit); retrying in 60 s"
+          sleep 60
+          kamal lock release -c "$cfg" || true
+          kamal deploy -c "$cfg"
 
       - name: Remove the key from the runner
         if: always()

@@ -15,10 +15,10 @@ type Exec = Db | Tx;
 export const ACCEPTABLE_PAGES = ["terms", "privacy", "seller-terms", "rider-terms"] as const;
 
 /**
- * Pages that are a draft, not in force, until someone publishes them from the admin panel (phase2plan.md 4.10: the
- * terms are the client's own text; until it is published the page says "Draft, not yet in force").
+ * Pages that are a draft, not in force, until someone publishes them from the admin panel. Empty since 29 Dec 2026:
+ * the terms are NEIKart's own text (their Terms & Conditions document), so they are in force as synced.
  */
-export const DRAFT_UNTIL_PUBLISHED = ["terms"] as const;
+export const DRAFT_UNTIL_PUBLISHED: readonly string[] = [];
 
 /** The version to accept for each slug (missing page → 1). */
 export async function acceptVersions(db: Exec, slugs: readonly string[]): Promise<Record<string, number>> {
@@ -42,7 +42,7 @@ export async function acceptVersionString(db: Exec, first: string, second = "pri
 
 /** Whether a published page is in force (false only for a draft-until-published page nobody has published yet). */
 export async function inForce(db: Exec, slug: string): Promise<boolean> {
-  if (!(DRAFT_UNTIL_PUBLISHED as readonly string[]).includes(slug)) return true;
+  if (!DRAFT_UNTIL_PUBLISHED.includes(slug)) return true;
   const r = await db.execute(sql`
     select 1 from cms_page_versions v join cms_pages p on p.id = v.page_id where p.slug = ${slug} and v.published_by is not null limit 1`);
   return r.rows.length > 0;
