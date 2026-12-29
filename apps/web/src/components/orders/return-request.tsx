@@ -36,8 +36,7 @@ async function uploadPhoto(t: Translate, sellerOrderId: string, file: File): Pro
     throw new Error(t("web.error.offline"));
   }
   const json = (await res.json().catch(() => ({}))) as { mediaId?: string; message?: string };
-  if (!res.ok || !json.mediaId)
-    throw new Error(json.message ?? t("web.return.uploadFailed"));
+  if (!res.ok || !json.mediaId) throw new Error(json.message ?? t("web.return.uploadFailed"));
   return json.mediaId;
 }
 
@@ -108,6 +107,8 @@ function ReturnStatus({ ret }: { ret: ReturnInfo }) {
                 {/* Private photo served with the session cookie; next/image can't proxy it. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
+                  loading="lazy"
+                  decoding="async"
                   src={photoUrl(id)}
                   alt={t("web.return.photoAlt", { n: i + 1, total: ret.photoIds.length })}
                   width={64}
@@ -228,7 +229,9 @@ function ReturnForm({
           </p>
 
           <fieldset className="mt-5">
-            <legend className="text-body-sm font-medium text-ink">{t("web.return.whatWentWrong")}</legend>
+            <legend className="text-body-sm font-medium text-ink">
+              {t("web.return.whatWentWrong")}
+            </legend>
             <div className="mt-2 flex flex-col gap-1">
               {offer.reasons.map((r) => (
                 <label
@@ -249,11 +252,7 @@ function ReturnForm({
             </div>
           </fieldset>
 
-          <Field
-            id={`note-${sellerOrderId}`}
-            label={t("web.return.tellMore")}
-            className="mt-4"
-          >
+          <Field id={`note-${sellerOrderId}`} label={t("web.return.tellMore")} className="mt-4">
             <textarea
               id={`note-${sellerOrderId}`}
               value={note}
@@ -266,7 +265,9 @@ function ReturnForm({
 
           <div className="mt-4">
             <p className="text-body-sm font-medium text-ink">
-              {offer.photosRequired ? t("web.return.photosRequired") : t("web.return.photosOptional")}
+              {offer.photosRequired
+                ? t("web.return.photosRequired")
+                : t("web.return.photosOptional")}
             </p>
             <ul className="mt-2 flex flex-wrap gap-2">
               {photos.map((p, i) => (
@@ -274,6 +275,8 @@ function ReturnForm({
                   {/* Local preview of the picked file. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={p.preview}
                     alt={t("web.return.selectedAlt", { n: i + 1, total: photos.length })}
                     className={cn(

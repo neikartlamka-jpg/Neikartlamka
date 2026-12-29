@@ -18,7 +18,7 @@ import {
   type ProductCard,
 } from "@toumun/contracts";
 import { db } from "../src/db";
-import { acceptVersionString } from "../src/lib/legal-versions";
+import { acceptVersions, acceptVersionString } from "../src/lib/legal-versions";
 import { cleanMarkdown, excerptOf } from "../src/lib/markdown-clean";
 import { resetHomeLayoutForTests, signPreview } from "../src/modules/catalog/home-layout";
 import { expectBooksAndStockConsistent, expectError, newCustomer, newPhone, ok, q, rpc, shop, signIn, type Shop } from "./helpers";
@@ -551,7 +551,8 @@ describe("policy pages", () => {
     expect(await ok("content.page", { slug: "terms" })).toMatchObject({ inForce: true, version: terms.version + 1, title: "Terms of Use" });
     expect(await lastAudit("cms_page.publish", terms.id)).toMatchObject({ actor_id: ownerId, reason: "Client's own terms", after: { version: terms.version + 1, requiresReaccept: false } });
     // A small fix without "ask again": nobody has to accept again.
-    expect(await acceptVersionString(db, "terms")).toBe(`${terms.version}:2`);
+    const privacyV = (await acceptVersions(db, ["privacy"])).privacy;
+    expect(await acceptVersionString(db, "terms")).toBe(`${terms.version}:${privacyV}`);
     expect(await meConsent(early.token)).toBe(false);
     // Publishing again from the same (now stale) version is refused; with no draft there's nothing to publish.
     expectError(await rpc("admin.pagePublish", { id: terms.id, expectedVersion: terms.version, changeNote: "Second editor", requiresReaccept: false }, owner), "CONFLICT");
@@ -563,7 +564,7 @@ describe("policy pages", () => {
     const v4 = await ok<AdminPageDetail>("admin.pagePublish", { id: terms.id, expectedVersion: terms.version + 1, changeNote: "New returns rules", requiresReaccept: true }, owner);
     expect(v4.version).toBe(terms.version + 2);
     expect(v4.versionList[0]).toMatchObject({ requiresReaccept: true });
-    expect(await acceptVersionString(db, "terms")).toBe(`${terms.version + 2}:2`);
+    expect(await acceptVersionString(db, "terms")).toBe(`${terms.version + 2}:${(await acceptVersions(db, ["privacy"])).privacy}`);
     expect(await meConsent(early.token)).toBe(true);
     // Someone signing up now accepts the new version.
     expect(await meConsent((await newCustomer()).token)).toBe(false);

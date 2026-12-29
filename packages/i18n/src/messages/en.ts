@@ -55,6 +55,10 @@ const shared = {
     "The shops of Lamka, on your phone. Every order is packed by a family business in Churachandpur and brought to your door by someone from town.",
   "footer.sell": "Run a shop in Lamka? Sell on NEIKart",
   "footer.place": "Churachandpur (Lamka), Manipur",
+  "footer.contact": "Contact us",
+  "footer.call": "Call",
+  "footer.email": "Email",
+  "footer.address": "Address",
   "footer.payments": "Pay by UPI, card, net banking or cash on delivery · Prices include GST",
 
   // Cart

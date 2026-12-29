@@ -2,6 +2,7 @@ import Link from "@/components/link";
 import { ArrowRight } from "@phosphor-icons/react/ssr";
 import { SelvedgeStripe } from "@toumun/ui-web";
 import { ConsumerHelplineLine } from "./consumer-helpline";
+import { ContactDetails } from "./contact-details";
 import { Logo } from "./wordmark";
 import { getT } from "@/lib/prefs";
 
@@ -59,9 +60,11 @@ export async function Footer() {
               <Logo className="h-12" priority={false} />
             </Link>
             <p className="max-w-xs mt-3 text-body text-pretty text-ink-2">{t("footer.about")}</p>
+            <h2 className="mt-5 text-body-sm font-semibold text-ink">{t("footer.contact")}</h2>
+            <ContactDetails className="mt-1" />
             <Link
               href="/sell"
-              className="group mt-6 inline-flex min-h-11 items-center gap-2 rounded-sm border border-line bg-surface px-4 text-body-sm font-medium text-ink transition-colors hover:border-ink"
+              className="group mt-4 inline-flex min-h-11 items-center gap-2 rounded-sm border border-line bg-surface px-4 text-body-sm font-medium text-ink transition-colors hover:border-ink"
             >
               {t("footer.sell")}
               <ArrowRight

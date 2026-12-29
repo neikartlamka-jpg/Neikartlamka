@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { mediaSrc } from "./media";
+import { CONTACT } from "@toumun/domain";
 
 /** The public site origin, without a trailing slash. Canonical URLs, the sitemap and JSON-LD use it. */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(
@@ -57,6 +58,23 @@ export function organizationLd(): Json[] {
       url: SITE_URL,
       logo: absoluteUrl("/brand/logo.png"),
       areaServed: { "@type": "City", name: "Churachandpur (Lamka), Manipur" },
+      email: CONTACT.email,
+      telephone: CONTACT.phone,
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: CONTACT.street,
+        addressLocality: CONTACT.city,
+        addressRegion: CONTACT.region,
+        postalCode: CONTACT.pincode,
+        addressCountry: "IN",
+      },
+      contactPoint: {
+        "@type": "ContactPoint",
+        contactType: "customer support",
+        telephone: CONTACT.phone,
+        email: CONTACT.email,
+        areaServed: "IN",
+      },
     },
     {
       "@context": "https://schema.org",

@@ -214,6 +214,8 @@ function ReviewCard({
                   {/* Private until the review shows; the API checks it's mine. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={reviewPhotoUrl(ph.id)}
                     alt={t(
                       ph.hidden

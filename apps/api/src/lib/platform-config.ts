@@ -1,6 +1,12 @@
 import { sql } from "drizzle-orm";
-import type { AppSettings, BusinessSettings, MoneySettings, OrderSettings } from "@toumun/contracts";
+import type {
+  AppSettings,
+  BusinessSettings,
+  MoneySettings,
+  OrderSettings,
+} from "@toumun/contracts";
 import {
+  CONTACT,
   evaluateFlags,
   mustUpdate,
   PAYMENT_FEE_DEFAULT_BPS,
@@ -38,9 +44,9 @@ export const BUSINESS_DEFAULT: BusinessSettings = {
   legalName: "NEIKart",
   tradeName: "",
   gstin: "",
-  address: "Churachandpur, Manipur",
-  supportPhone: "",
-  supportEmail: "help@example.com",
+  address: CONTACT.address,
+  supportPhone: CONTACT.phone,
+  supportEmail: CONTACT.email,
   grievanceOfficer: "To be appointed",
   grievanceEmail: "",
   grievancePhone: "",
@@ -66,12 +72,18 @@ export const MONEY_DEFAULT: Pick<MoneySettings, "gatewayFeePolicy" | "paymentFee
  * (it has no paymentFeeBps) held an unused choice, so it falls back to the default.
  */
 export async function readPaymentFeeSetting(db: Exec): Promise<PaymentFeeSnapshot> {
-  const r = await db.execute<{ value: { gatewayFeePolicy?: unknown; paymentFeeBps?: unknown } | null }>(
-    sql`select value from settings where key = ${MONEY_KEY}`,
-  );
+  const r = await db.execute<{
+    value: { gatewayFeePolicy?: unknown; paymentFeeBps?: unknown } | null;
+  }>(sql`select value from settings where key = ${MONEY_KEY}`);
   const v = r.rows[0]?.value;
   const bps = Number(v?.paymentFeeBps);
-  if (!v || v.paymentFeeBps === undefined || !Number.isInteger(bps) || bps < 0 || bps > PAYMENT_FEE_MAX_BPS)
+  if (
+    !v ||
+    v.paymentFeeBps === undefined ||
+    !Number.isInteger(bps) ||
+    bps < 0 ||
+    bps > PAYMENT_FEE_MAX_BPS
+  )
     return { policy: MONEY_DEFAULT.gatewayFeePolicy, bps: MONEY_DEFAULT.paymentFeeBps };
   return { policy: v.gatewayFeePolicy === "platform" ? "platform" : "seller", bps };
 }
@@ -79,17 +91,28 @@ export async function readPaymentFeeSetting(db: Exec): Promise<PaymentFeeSnapsho
 /** SQL: minutes a shop has to accept a normal order (settings.orders.sellerAcceptMinutes, default 30). */
 export const sellerAcceptMinutesSql = sql`coalesce((select least(greatest((value->>'sellerAcceptMinutes')::int, 10), 240) from settings where key = ${ORDERS_KEY}), ${DEFAULT_SELLER_ACCEPT_MINUTES})`;
 
-export async function readSetting<T extends object>(db: Exec, key: string, fallback: T): Promise<T> {
-  const r = await db.execute<{ value: Partial<T> | null }>(sql`select value from settings where key = ${key}`);
+export async function readSetting<T extends object>(
+  db: Exec,
+  key: string,
+  fallback: T,
+): Promise<T> {
+  const r = await db.execute<{ value: Partial<T> | null }>(
+    sql`select value from settings where key = ${key}`,
+  );
   const v = r.rows[0]?.value;
   return v && typeof v === "object" ? { ...fallback, ...v } : fallback;
 }
 
 /** App settings with every nested part present, whatever an older saved row holds. */
 export async function readAppSettings(db: Exec): Promise<AppSettings> {
-  const r = await db.execute<{ value: Partial<AppSettings> | null }>(sql`select value from settings where key = ${APP_KEY}`);
+  const r = await db.execute<{ value: Partial<AppSettings> | null }>(
+    sql`select value from settings where key = ${APP_KEY}`,
+  );
   const v = r.rows[0]?.value ?? {};
-  const plat = (a: "customer" | "seller", p: "ios" | "android") => ({ ...APP_DEFAULT[a][p], ...(v[a]?.[p] ?? {}) });
+  const plat = (a: "customer" | "seller", p: "ios" | "android") => ({
+    ...APP_DEFAULT[a][p],
+    ...(v[a]?.[p] ?? {}),
+  });
   return {
     customer: { ios: plat("customer", "ios"), android: plat("customer", "android") },
     seller: { ios: plat("seller", "ios"), android: plat("seller", "android") },
@@ -110,7 +133,9 @@ type FlagDb = {
   updated_by: string | null;
 };
 
-export async function readFlags(db: Exec): Promise<(FlagRule & { description: string; updatedAt: Date; updatedBy: string | null })[]> {
+export async function readFlags(
+  db: Exec,
+): Promise<(FlagRule & { description: string; updatedAt: Date; updatedBy: string | null })[]> {
   const r = await db.execute<FlagDb>(sql`
     select f.key, f.description, f.enabled, f.roles, f.localities, f.platforms, f.min_app_version, f.percentage, f.updated_at, u.name as updated_by
     from feature_flags f left join users u on u.id = f.updated_by order by f.key`);
@@ -164,7 +189,10 @@ export async function platformConfigFor(
       minVersion,
       storeUrl: plat?.storeUrl || null,
     },
-    maintenance: { on: app.maintenance.on, message: app.maintenance.on ? app.maintenance.message : "" },
+    maintenance: {
+      on: app.maintenance.on,
+      message: app.maintenance.on ? app.maintenance.message : "",
+    },
     flags: evaluateFlags(flags, who),
   };
 }
@@ -173,14 +201,26 @@ export async function platformConfigFor(
  * Who receives "Report a problem" and new-ticket emails: the list saved in Settings → Business & support
  * (settings.platform.reportProblemEmails), else SUPPORT_EMAIL from the environment.
  */
-export async function reportProblemRecipients(db: Exec, fallback: string | null | undefined): Promise<string[]> {
+export async function reportProblemRecipients(
+  db: Exec,
+  fallback: string | null | undefined,
+): Promise<string[]> {
   try {
-    const r = await db.execute<{ emails: unknown }>(sql`select value->'reportProblemEmails' as emails from settings where key = 'platform'`);
+    const r = await db.execute<{ emails: unknown }>(
+      sql`select value->'reportProblemEmails' as emails from settings where key = 'platform'`,
+    );
     const saved = r.rows[0]?.emails;
-    const list = Array.isArray(saved) ? saved.filter((e): e is string => typeof e === "string" && /^[^\s@<>,;]+@[^\s@<>,;]+$/.test(e)) : [];
+    const list = Array.isArray(saved)
+      ? saved.filter(
+          (e): e is string => typeof e === "string" && /^[^\s@<>,;]+@[^\s@<>,;]+$/.test(e),
+        )
+      : [];
     if (list.length) return list;
   } catch (e) {
-    console.warn("[platform-config] report-a-problem recipients unavailable:", e instanceof Error ? e.message : e);
+    console.warn(
+      "[platform-config] report-a-problem recipients unavailable:",
+      e instanceof Error ? e.message : e,
+    );
   }
   return fallback ? [fallback] : [];
 }

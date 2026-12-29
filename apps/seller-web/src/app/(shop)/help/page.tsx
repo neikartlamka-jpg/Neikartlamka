@@ -1,13 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CaretRight, EnvelopeSimple, Scales, WhatsappLogo } from "@phosphor-icons/react/ssr";
+import {
+  CaretRight,
+  EnvelopeSimple,
+  MapPin,
+  Phone,
+  Scales,
+  WhatsappLogo,
+} from "@phosphor-icons/react/ssr";
+import { CONTACT } from "@toumun/domain";
 import { HelpTicket } from "@/components/help-ticket";
 import { PageHeader } from "@/components/hub";
 import { ts } from "@toumun/i18n/seller";
 
 export const metadata: Metadata = { title: ts("seller.nav.help") };
 
-const EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
+const EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || CONTACT.email;
 const API = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 type HelpGroup = { category: string; articles: { slug: string; title: string; excerpt: string }[] };
@@ -90,6 +98,13 @@ export default async function HelpPage() {
                 <WhatsappLogo size={18} aria-hidden /> {ts("seller.help.whatsappUs")}
               </a>
             ) : null}
+            <a
+              href={`tel:${CONTACT.phone}`}
+              className="inline-flex items-center gap-2 rounded-sm border border-line px-4 py-2.5 text-body-sm font-medium text-ink hover:bg-sunken"
+            >
+              <Phone size={18} aria-hidden />{" "}
+              <span className="tabular-nums">{CONTACT.phoneDisplay}</span>
+            </a>
             {EMAIL ? (
               <a
                 href={`mailto:${EMAIL}?subject=${encodeURIComponent(ts("seller.help.emailSubject"))}`}
@@ -102,6 +117,9 @@ export default async function HelpPage() {
         ) : (
           <p className="mt-2 text-body-sm text-ink-2">{ts("seller.help.noContact")}</p>
         )}
+        <address className="mt-3 flex items-start gap-2 text-body-sm text-ink-2 not-italic">
+          <MapPin size={18} aria-hidden className="mt-0.5 shrink-0 text-navy" /> {CONTACT.address}
+        </address>
         <p className="mt-3 text-caption text-ink-3">{ts("seller.help.mentionOrder")}</p>
       </section>
 

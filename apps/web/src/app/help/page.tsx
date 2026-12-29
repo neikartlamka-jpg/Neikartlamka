@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import { getMe, userApi } from "@/lib/session";
 import { PageTransition } from "@/components/page-transition";
 import { ConsumerHelplineCard } from "@/components/consumer-helpline";
+import { ContactDetails } from "@/components/contact-details";
 import { getT } from "@/lib/prefs";
 import type { MessageKey } from "@toumun/i18n";
 
@@ -89,6 +90,13 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
             <p className="text-body-sm text-ink-2">{t("web.help.intro")}</p>
           </div>
         </header>
+
+        <section aria-labelledby="contact-h" className={`${PANEL} p-4 sm:p-5`}>
+          <h2 id="contact-h" className="text-h3 font-semibold text-ink">
+            {t("footer.contact")}
+          </h2>
+          <ContactDetails className="mt-2" />
+        </section>
 
         <nav aria-label={t("web.help.topics")}>
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">

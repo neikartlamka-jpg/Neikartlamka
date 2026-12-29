@@ -7,7 +7,8 @@ import type { ReactNode } from "react";
  */
 function inline(text: string, keyBase: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /\*\*(.+?)\*\*|_(.+?)_|\[(.+?)\]\((\/(?![/\\])[^)\s]*|https:\/\/[^)\s]+|mailto:[^)\s]+)\)/g;
+  const re =
+    /\*\*(.+?)\*\*|_(.+?)_|\[(.+?)\]\((\/(?![/\\])[^)\s]*|https:\/\/[^)\s]+|mailto:[^)\s]+|tel:\+?\d+)\)/g;
   let last = 0;
   let m: RegExpExecArray | null;
   let i = 0;

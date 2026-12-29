@@ -20,3 +20,4 @@ export * from "./gst-reach";
 export * from "./flags";
 export * from "./case-deadline";
 export * from "./password";
+export * from "./contact";

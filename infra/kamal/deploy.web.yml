@@ -56,8 +56,8 @@ builder:
   # Layers are cached in GHCR between deploys, so an unchanged dependency install or build step is reused.
   cache:
     type: registry
-    options: mode=max
-    image: neikart-web-build-cache
+    options: mode=max,ignore-error=true
+    image: <%= ENV.fetch("KAMAL_REGISTRY_NAMESPACE", "neikartlamka-jpg") %>/neikart-web-build-cache
   context: .
   dockerfile: infra/docker/next.Dockerfile
   args:

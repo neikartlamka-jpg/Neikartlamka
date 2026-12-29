@@ -51,8 +51,7 @@ async function uploadReviewPhoto(orderItemId: string, file: File, t: Translate):
     throw new Error(t("web.reviews.offline"));
   }
   const json = (await res.json().catch(() => ({}))) as { mediaId?: string; message?: string };
-  if (!res.ok || !json.mediaId)
-    throw new Error(json.message ?? t("web.reviews.uploadFailed"));
+  if (!res.ok || !json.mediaId) throw new Error(json.message ?? t("web.reviews.uploadFailed"));
   return json.mediaId;
 }
 
@@ -103,6 +102,8 @@ export function ReviewPhotoPicker({
             {/* Local preview, or a private API photo only the author can open: a plain img. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              loading="lazy"
+              decoding="async"
               src={p.preview}
               alt={t(p.hidden ? "web.reviews.selectedPhotoHidden" : "web.reviews.selectedPhoto", {
                 n: i + 1,
@@ -157,9 +158,7 @@ export function ReviewPhotoPicker({
       />
       {failed ? <p className="mt-2 text-caption text-danger">{failed.error}</p> : null}
       {photos.some((p) => p.hidden) ? (
-        <p className="mt-2 text-caption text-ink-3">
-          {t("web.reviews.photoHidden")}
-        </p>
+        <p className="mt-2 text-caption text-ink-3">{t("web.reviews.photoHidden")}</p>
       ) : null}
     </div>
   );

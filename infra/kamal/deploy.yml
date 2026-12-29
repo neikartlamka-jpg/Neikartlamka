@@ -77,8 +77,8 @@ builder:
   # Layers are cached in GHCR between deploys, so an unchanged dependency install or build step is reused.
   cache:
     type: registry
-    options: mode=max
-    image: neikart-api-build-cache
+    options: mode=max,ignore-error=true
+    image: <%= ENV.fetch("KAMAL_REGISTRY_NAMESPACE", "neikartlamka-jpg") %>/neikart-api-build-cache
   # Build from the working tree (the repo is not a git checkout, so Kamal's default git-archive context can't be used).
   context: .
   dockerfile: infra/docker/api.Dockerfile

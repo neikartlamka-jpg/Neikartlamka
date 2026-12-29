@@ -9,45 +9,47 @@ import {
   templateDef,
   templateSettings,
 } from "../../lib/message-settings";
-import { DEFAULT_COD_SETTINGS } from "@toumun/domain";
+import { CONTACT, DEFAULT_COD_SETTINGS } from "@toumun/domain";
 import { maskEmail, maskPhone } from "../../lib/pii";
 import { audit, iso, isoOrNull, num } from "./audit";
 import { COUNTS_AS_SALE } from "./overview";
 
 // Customers and riders -------------------------------------------------------
 
-const customers = os.admin.customers.use(requireStaff("customers.view")).handler(async ({ input, context }) => {
-  const { db } = context;
-  const like = input.q ? `%${input.q}%` : null;
-  const digits = input.q?.replace(/\D/g, "") ?? "";
-  const phoneLike = digits.length >= 4 ? `%${digits}%` : null;
-  const filter =
-    input.filter === "blocked"
-      ? sql`and u.banned`
-      : input.filter === "cod_blocked"
-        ? sql`and u.cod_blocked`
-        : input.filter === "test"
-          ? sql`and u.is_test_user`
-          : input.filter === "staff"
-            ? sql`and u.role ~ '(^|,)\s*(support|finance|catalog|admin|superadmin)\s*(,|$)'`
-            : sql``;
-  // Name, email, phone digits, or an order / sub-order number the customer placed.
-  const where = sql`(${like}::text is null or u.name ilike ${like} or u.email ilike ${like} or (${phoneLike}::text is not null and u.phone_number like ${phoneLike})
+const customers = os.admin.customers
+  .use(requireStaff("customers.view"))
+  .handler(async ({ input, context }) => {
+    const { db } = context;
+    const like = input.q ? `%${input.q}%` : null;
+    const digits = input.q?.replace(/\D/g, "") ?? "";
+    const phoneLike = digits.length >= 4 ? `%${digits}%` : null;
+    const filter =
+      input.filter === "blocked"
+        ? sql`and u.banned`
+        : input.filter === "cod_blocked"
+          ? sql`and u.cod_blocked`
+          : input.filter === "test"
+            ? sql`and u.is_test_user`
+            : input.filter === "staff"
+              ? sql`and u.role ~ '(^|,)\s*(support|finance|catalog|admin|superadmin)\s*(,|$)'`
+              : sql``;
+    // Name, email, phone digits, or an order / sub-order number the customer placed.
+    const where = sql`(${like}::text is null or u.name ilike ${like} or u.email ilike ${like} or (${phoneLike}::text is not null and u.phone_number like ${phoneLike})
     or exists (select 1 from orders o where o.user_id = u.id and (o.order_no ilike ${like} or exists (select 1 from seller_orders so where so.order_id = o.id and so.sub_order_no ilike ${like})))) ${filter}`;
-  const r = await db.execute<{
-    id: string;
-    name: string;
-    phone_number: string | null;
-    email: string;
-    role: string;
-    banned: boolean;
-    cod_blocked: boolean;
-    is_test_user: boolean;
-    orders: number;
-    spent: string;
-    last_order_at: Date | null;
-    created_at: Date;
-  }>(sql`
+    const r = await db.execute<{
+      id: string;
+      name: string;
+      phone_number: string | null;
+      email: string;
+      role: string;
+      banned: boolean;
+      cod_blocked: boolean;
+      is_test_user: boolean;
+      orders: number;
+      spent: string;
+      last_order_at: Date | null;
+      created_at: Date;
+    }>(sql`
     select u.id, u.name, u.phone_number, u.email, u.role, u.banned, u.cod_blocked, u.is_test_user, u.created_at,
       coalesce(x.orders, 0)::int as orders, coalesce(x.spent, 0) as spent, x.last_order_at
     from users u
@@ -57,31 +59,31 @@ const customers = os.admin.customers.use(requireStaff("customers.view")).handler
     where ${where}
     order by x.last_order_at desc nulls last, u.created_at desc
     limit ${input.pageSize} offset ${(input.page - 1) * input.pageSize}`);
-  const total = await db.execute<{ n: number }>(
-    sql`select count(*)::int as n from users u where ${where}`,
-  );
-  return {
-    items: r.rows.map((u) => ({
-      id: u.id,
-      name: u.name || "No name yet",
-      // Masked by default (phase2plan.md 2); the full value is a logged Reveal on the customer page.
-      phone: maskPhone(u.phone_number),
-      // Phone sign-ups get a placeholder address; only show real ones.
-      email: maskEmail(u.email),
-      roles: rolesOf(u.role),
-      banned: u.banned,
-      codBlocked: u.cod_blocked,
-      isTestUser: u.is_test_user,
-      orders: u.orders,
-      spentPaise: num(u.spent),
-      lastOrderAt: isoOrNull(u.last_order_at),
-      joinedAt: iso(u.created_at),
-    })),
-    total: total.rows[0]!.n,
-    page: input.page,
-    pageSize: input.pageSize,
-  };
-});
+    const total = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from users u where ${where}`,
+    );
+    return {
+      items: r.rows.map((u) => ({
+        id: u.id,
+        name: u.name || "No name yet",
+        // Masked by default (phase2plan.md 2); the full value is a logged Reveal on the customer page.
+        phone: maskPhone(u.phone_number),
+        // Phone sign-ups get a placeholder address; only show real ones.
+        email: maskEmail(u.email),
+        roles: rolesOf(u.role),
+        banned: u.banned,
+        codBlocked: u.cod_blocked,
+        isTestUser: u.is_test_user,
+        orders: u.orders,
+        spentPaise: num(u.spent),
+        lastOrderAt: isoOrNull(u.last_order_at),
+        joinedAt: iso(u.created_at),
+      })),
+      total: total.rows[0]!.n,
+      page: input.page,
+      pageSize: input.pageSize,
+    };
+  });
 
 const riders = os.admin.riders.use(requireStaff("delivery.manage")).handler(async ({ context }) => {
   const r = await context.db.execute<{
@@ -122,9 +124,9 @@ const riders = os.admin.riders.use(requireStaff("delivery.manage")).handler(asyn
 const PLATFORM_DEFAULT: PlatformSettings = {
   legalName: "NEIKart",
   grievanceOfficer: "To be appointed",
-  supportPhone: "",
-  supportEmail: "help@example.com",
-  address: "Churachandpur, Manipur",
+  supportPhone: CONTACT.phone,
+  supportEmail: CONTACT.email,
+  address: CONTACT.address,
 };
 
 async function deliveryRows(db: Parameters<typeof audit>[0], storeId?: string) {
@@ -151,36 +153,40 @@ async function deliveryRows(db: Parameters<typeof audit>[0], storeId?: string) {
   }));
 }
 
-const settings = os.admin.settings.use(requireStaff(["settings.manage", "delivery.manage", "notifications.manage"])).handler(async ({ context }) => {
-  const { db } = context;
-  const r = await db.execute<{ key: string; value: Record<string, unknown>; updated_at: Date }>(
-    sql`select key, value, updated_at from settings where key in ('platform', 'cod')`,
-  );
-  const get = (k: string) => r.rows.find((x) => x.key === k);
-  const cod = {
-    ...DEFAULT_COD_SETTINGS,
-    feePaise: 0,
-    ...(get("cod")?.value ?? {}),
-  } as CodSettingsInput;
-  return {
-    // Only this form's fields: Settings → Business & support keeps more in the same row (admin.platform).
-    platform: Object.fromEntries(
-      Object.entries({ ...PLATFORM_DEFAULT, ...(get("platform")?.value ?? {}) }).filter(([k]) => k in PLATFORM_DEFAULT),
-    ) as PlatformSettings,
-    cod: {
-      enabled: cod.enabled,
-      maxOrderPaise: cod.maxOrderPaise,
-      feePaise: cod.feePaise,
-      newAccountDays: cod.newAccountDays,
-      maxOpenCodOrdersForNewAccounts: cod.maxOpenCodOrdersForNewAccounts,
-      blockAfterRefusals: cod.blockAfterRefusals,
-    },
-    delivery: await deliveryRows(db),
-    alertRecipients: { emails: await savedAlertEmails(db), serverFallback: serverAlertEmails() },
-    messageTemplates: await templateSettings(db),
-    updatedAt: Object.fromEntries(r.rows.map((x) => [x.key, iso(x.updated_at)])),
-  };
-});
+const settings = os.admin.settings
+  .use(requireStaff(["settings.manage", "delivery.manage", "notifications.manage"]))
+  .handler(async ({ context }) => {
+    const { db } = context;
+    const r = await db.execute<{ key: string; value: Record<string, unknown>; updated_at: Date }>(
+      sql`select key, value, updated_at from settings where key in ('platform', 'cod')`,
+    );
+    const get = (k: string) => r.rows.find((x) => x.key === k);
+    const cod = {
+      ...DEFAULT_COD_SETTINGS,
+      feePaise: 0,
+      ...(get("cod")?.value ?? {}),
+    } as CodSettingsInput;
+    return {
+      // Only this form's fields: Settings → Business & support keeps more in the same row (admin.platform).
+      platform: Object.fromEntries(
+        Object.entries({ ...PLATFORM_DEFAULT, ...(get("platform")?.value ?? {}) }).filter(
+          ([k]) => k in PLATFORM_DEFAULT,
+        ),
+      ) as PlatformSettings,
+      cod: {
+        enabled: cod.enabled,
+        maxOrderPaise: cod.maxOrderPaise,
+        feePaise: cod.feePaise,
+        newAccountDays: cod.newAccountDays,
+        maxOpenCodOrdersForNewAccounts: cod.maxOpenCodOrdersForNewAccounts,
+        blockAfterRefusals: cod.blockAfterRefusals,
+      },
+      delivery: await deliveryRows(db),
+      alertRecipients: { emails: await savedAlertEmails(db), serverFallback: serverAlertEmails() },
+      messageTemplates: await templateSettings(db),
+      updatedAt: Object.fromEntries(r.rows.map((x) => [x.key, iso(x.updated_at)])),
+    };
+  });
 
 async function saveSetting(
   context: Parameters<typeof audit>[1] & { db: Parameters<typeof audit>[0] },
@@ -213,10 +219,12 @@ const updatePlatform = os.admin.updatePlatform
     return input;
   });
 
-const updateCod = os.admin.updateCod.use(requireStaff("settings.manage")).handler(async ({ input, context }) => {
-  await saveSetting(context, "cod", input);
-  return input;
-});
+const updateCod = os.admin.updateCod
+  .use(requireStaff("settings.manage"))
+  .handler(async ({ input, context }) => {
+    await saveSetting(context, "cod", input);
+    return input;
+  });
 
 /** Sale and operations alert e-mails go to this list; an empty list falls back to ADMIN_ALERT_EMAILS. */
 const updateAlertRecipients = os.admin.updateAlertRecipients

@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 
+// The admin panel lives on its own host; someone typing neikart.in/adminowner is sent there.
+const ADMIN_URL = (process.env.NEXT_PUBLIC_ADMIN_URL ?? "").replace(/\/$/, "");
+const ADMIN_BASE_PATH = process.env.ADMIN_BASE_PATH ?? "/adminowner";
+
 const config: NextConfig = {
   output: "standalone",
   reactCompiler: true,
@@ -15,6 +19,13 @@ const config: NextConfig = {
     imageSizes: [200],
   },
   experimental: { optimizePackageImports: ["@phosphor-icons/react"] },
+  async redirects() {
+    if (!/^https:\/\//.test(ADMIN_URL) || !/^\/[A-Za-z0-9_-]{4,64}$/.test(ADMIN_BASE_PATH)) return [];
+    return [
+      { source: ADMIN_BASE_PATH, destination: `${ADMIN_URL}${ADMIN_BASE_PATH}`, permanent: false },
+      { source: `${ADMIN_BASE_PATH}/:path*`, destination: `${ADMIN_URL}${ADMIN_BASE_PATH}/:path*`, permanent: false },
+    ];
+  },
 };
 
 export default config;
