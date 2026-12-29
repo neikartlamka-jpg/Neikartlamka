@@ -10,3 +10,13 @@ kamal app exec \
   --primary --roles api \
   --version "$KAMAL_VERSION" \
   "node dist/migrate.js"
+
+# Logins for the app, worker and analytics roles (infra/postgres/roles.sql). The roles are created by migration 0022
+# without logins; this switches the logins on with the passwords from the Kamal secrets. Same passwords every run,
+# so running it again changes nothing.
+echo "Setting database logins ..."
+kamal accessory exec postgres \
+  --config-file "${KAMAL_CONFIG_FILE:-infra/kamal/deploy.yml}" \
+  ${KAMAL_DESTINATION:+--destination "$KAMAL_DESTINATION"} \
+  --reuse \
+  'sh -c "psql -q -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -v app_rw_password=\"\$APP_RW_DB_PASSWORD\" -v worker_password=\"\$WORKER_DB_PASSWORD\" -v analytics_password=\"\$ANALYTICS_DB_PASSWORD\" -f /etc/neikart/roles.sql"'

@@ -3,12 +3,12 @@
 # NEXT_PUBLIC_* are build args (inlined into the browser bundle; public values only). See infra/kamal/README.md.
 
 service: neikart-web
-image: <%= ENV.fetch("KAMAL_REGISTRY_NAMESPACE", "neikart") %>/neikart-web
+image: <%= ENV.fetch("KAMAL_REGISTRY_NAMESPACE", "neikartlamka-jpg") %>/neikart-web
 
 servers:
   web:
     hosts:
-      - 203.0.113.10
+      - 93.127.185.224
     # Container hardening (phase3plan.md section 8): read-only filesystem except Next's cache (a small in-memory
     # mount), no Linux capabilities, no privilege escalation; the image runs as user "node". Tested on the web image:
     # pages, search, sitemap and generated share images all work with exactly these options.
@@ -19,14 +19,22 @@ servers:
       security-opt: no-new-privileges
 
 proxy:
-  ssl: true
-  host: staging.example.com
+  ssl:
+    # Cloudflare Origin CA certificate for neikart.in and *.neikart.in (Cloudflare SSL mode "Full (strict)").
+    # Let's Encrypt can't validate here: the firewall only lets Cloudflare reach ports 80/443.
+    certificate_pem: CLOUDFLARE_ORIGIN_CERT
+    private_key_pem: CLOUDFLARE_ORIGIN_KEY
+  host: neikart.in
   app_port: 3000
   healthcheck:
     # Static file every app serves without auth or an API call.
     path: /icon.png
     interval: 3
     timeout: 3
+
+# Root login is off on the server (infra/server/harden.sh); Kamal logs in as the deploy user (docker group).
+ssh:
+  user: deploy
 
 registry:
   server: <%= ENV.fetch("KAMAL_REGISTRY_SERVER", "ghcr.io") %>
@@ -41,12 +49,12 @@ builder:
   args:
     APP: web
     PORT: 3000
-    NEXT_PUBLIC_SITE_URL: https://staging.example.com
-    NEXT_PUBLIC_API_URL: https://api.staging.example.com
-    NEXT_PUBLIC_MEDIA_URL: https://media.staging.example.com
-    NEXT_PUBLIC_SELLER_URL: https://seller.staging.example.com
-    NEXT_PUBLIC_ADMIN_URL: https://admin.staging.example.com
-    NEXT_PUBLIC_SUPPORT_EMAIL: support@staging.example.com
+    NEXT_PUBLIC_SITE_URL: https://neikart.in
+    NEXT_PUBLIC_API_URL: https://api.neikart.in
+    NEXT_PUBLIC_MEDIA_URL: https://api.neikart.in/media
+    NEXT_PUBLIC_SELLER_URL: https://seller.neikart.in
+    NEXT_PUBLIC_ADMIN_URL: https://admin.neikart.in
+    NEXT_PUBLIC_SUPPORT_EMAIL: support@neikart.in
     NEXT_PUBLIC_SUPPORT_WHATSAPP: ""
     NEXT_PUBLIC_SENTRY_DSN: <%= ENV["NEXT_PUBLIC_SENTRY_DSN"] %>
 
@@ -55,7 +63,7 @@ env:
     NODE_ENV: production
     PORT: 3000
     # Server-side calls from Next to the API.
-    API_URL: https://api.staging.example.com
+    API_URL: https://api.neikart.in
     # Universal links / app links (.well-known routes).
     IOS_BUNDLE_ID: in.toumunbazaar.app
     APPLE_TEAM_ID: ""  # blank = no iOS app listed until set

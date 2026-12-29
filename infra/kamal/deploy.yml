@@ -6,14 +6,14 @@
 # Replace every *.example.com host and 203.0.113.x address (documentation range) before the first deploy.
 
 service: neikart-api
-image: <%= ENV.fetch("KAMAL_REGISTRY_NAMESPACE", "neikart") %>/neikart-api
+image: <%= ENV.fetch("KAMAL_REGISTRY_NAMESPACE", "neikartlamka-jpg") %>/neikart-api
 
 # Primary role is "api" (gets kamal-proxy and TLS); "worker" runs the same image with a different command.
 primary_role: api
 servers:
   api:
     hosts:
-      - 203.0.113.10
+      - 93.127.185.224
     # Container hardening (phase3plan.md section 8): read-only filesystem (photos go to the /data volume or R2, temp
     # files to a small /tmp), no Linux capabilities, no privilege escalation. The image already runs as user "node".
     # Tested: /up, API reads and the worker all run with exactly these options.
@@ -24,7 +24,7 @@ servers:
       security-opt: no-new-privileges
   worker:
     hosts:
-      - 203.0.113.10
+      - 93.127.185.224
     cmd: node dist/worker.js
     proxy: false
     env:
@@ -40,13 +40,21 @@ servers:
       security-opt: no-new-privileges
 
 proxy:
-  ssl: true
-  host: api.staging.example.com
+  ssl:
+    # Cloudflare Origin CA certificate for neikart.in and *.neikart.in (Cloudflare SSL mode "Full (strict)").
+    # Let's Encrypt can't validate here: the firewall only lets Cloudflare reach ports 80/443.
+    certificate_pem: CLOUDFLARE_ORIGIN_CERT
+    private_key_pem: CLOUDFLARE_ORIGIN_KEY
+  host: api.neikart.in
   app_port: 4000
   healthcheck:
     path: /up
     interval: 3
     timeout: 3
+
+# Root login is off on the server (infra/server/harden.sh); Kamal logs in as the deploy user (docker group).
+ssh:
+  user: deploy
 
 registry:
   server: <%= ENV.fetch("KAMAL_REGISTRY_SERVER", "ghcr.io") %>
@@ -71,24 +79,29 @@ env:
   clear:
     NODE_ENV: production
     PORT: 4000
-    API_URL: https://api.staging.example.com
-    WEB_URL: https://staging.example.com
-    SELLER_WEB_URL: https://seller.staging.example.com
-    ADMIN_URL: https://admin.staging.example.com
+    API_URL: https://api.neikart.in
+    WEB_URL: https://neikart.in
+    SELLER_WEB_URL: https://seller.neikart.in
+    ADMIN_URL: https://admin.neikart.in
     ADMIN_BASE_PATH: /adminowner
     # KYC document virus scan (apps/api/src/lib/virus-scan.ts): the clamav accessory below, on the kamal network.
     CLAMAV_HOST: neikart-api-clamav
     CLAMAV_PORT: 3310
-    COOKIE_DOMAIN: .staging.example.com
+    COOKIE_DOMAIN: .neikart.in
     CASHFREE_ENV: sandbox
-    STORAGE_DRIVER: s3
-    S3_REGION: auto
-    S3_BUCKET: neikart-staging-media
-    S3_KYC_BUCKET: neikart-staging-kyc
-    # Write-once bucket (bucket lock, 1 year) for the hourly audit-chain anchors (infra/runbooks/audit-anchors.md).
-    S3_AUDIT_BUCKET: neikart-staging-audit
-    MEDIA_PUBLIC_URL: https://media.staging.example.com
-    EMAIL_FROM: "NEIKart <orders@staging.example.com>"
+    # Photos, seller papers and audit anchors on the server's /data volume until Cloudflare R2 is set up
+    # (then: STORAGE_DRIVER=s3 with S3_BUCKET, S3_KYC_BUCKET, S3_AUDIT_BUCKET and the S3_* secrets).
+    STORAGE_DRIVER: local
+    MEDIA_DIR: /data/media
+    KYC_DIR: /data/kyc
+    AUDIT_DIR: /data/audit-anchors
+    MEDIA_PUBLIC_URL: https://api.neikart.in/media
+    # Visitors reach the API through Cloudflare (the firewall allows nothing else on 80/443).
+    TRUSTED_PROXY: cloudflare
+    PASSKEY_RP_ID: neikart.in
+    PASSKEY_ORIGINS: https://neikart.in,https://seller.neikart.in,https://admin.neikart.in
+    SUPPORT_EMAIL: support@neikart.in
+    EMAIL_FROM: "NEIKart <orders@neikart.in>"
   secret:
     - DATABASE_URL
     # Owner login, read only by dist/migrate.js in the pre-deploy hook (the server never uses it).
@@ -106,18 +119,11 @@ env:
     # Cashfree Payouts (seller bank checks/transfers)
     - CASHFREE_PAYOUT_CLIENT_ID
     - CASHFREE_PAYOUT_CLIENT_SECRET
-    - S3_ENDPOINT
-    - S3_ACCESS_KEY_ID
-    - S3_SECRET_ACCESS_KEY
     - MSG91_AUTH_KEY
     - MSG91_OTP_TEMPLATE_ID
     - MSG91_WEBHOOK_SECRET
     - MSG91_WEBHOOK_SECRET_PREVIOUS
-    # WhatsApp Cloud API (blank = WhatsApp off) and push keys
-    - WHATSAPP_ACCESS_TOKEN
-    - WHATSAPP_APP_SECRET
-    - WHATSAPP_APP_SECRET_PREVIOUS
-    - WHATSAPP_VERIFY_TOKEN
+    # Push notification keys
     - EXPO_ACCESS_TOKEN
     - VAPID_PRIVATE_KEY
     - SMTP_URL
@@ -133,7 +139,7 @@ accessories:
   postgres:
     # PostgreSQL 18 + PostGIS 3.6 (same major versions as infra/postgres/Dockerfile used in development).
     image: postgis/postgis:18-3.6
-    host: 203.0.113.10
+    host: 93.127.185.224
     # Bound to localhost only: reach it from your machine with an SSH tunnel. Apps use the kamal network
     # (hostname neikart-api-postgres).
     port: "127.0.0.1:5432:5432"
@@ -143,9 +149,15 @@ accessories:
         POSTGRES_DB: neikart
       secret:
         - POSTGRES_PASSWORD
+        # Passwords for the three logins set by roles.sql (the same values as in DATABASE_URL / WORKER_DATABASE_URL).
+        - APP_RW_DB_PASSWORD
+        - WORKER_DB_PASSWORD
+        - ANALYTICS_DB_PASSWORD
     files:
       # Creates the extensions the schema needs, on first start of an empty data volume.
       - infra/postgres/init/001-extensions.sql:/docker-entrypoint-initdb.d/001-extensions.sql
+      # Turns on the app_rw / worker / readonly_analytics logins; run by the pre-deploy hook after each migration.
+      - infra/postgres/roles.sql:/etc/neikart/roles.sql
     volumes:
       # Postgres 18 images keep data under /var/lib/postgresql/<major>/ (same mount as docker-compose.yml).
       - neikart_pgdata:/var/lib/postgresql
@@ -153,12 +165,12 @@ accessories:
     # clamd for KYC uploads. Not published on the host; the API reaches it on the kamal network. It refreshes its
     # signatures itself (freshclam). Pin the digest of the tag you test with before going live.
     image: clamav/clamav:1.4
-    host: 203.0.113.10
+    host: 93.127.185.224
     volumes:
       - neikart_clamav:/var/lib/clamav
   valkey:
     image: valkey/valkey:9-alpine
-    host: 203.0.113.10
+    host: 93.127.185.224
     port: "127.0.0.1:6379:6379"
     cmd: valkey-server --appendonly yes
     volumes:

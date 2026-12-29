@@ -1,0 +1,116 @@
+name: Deploy
+
+# Builds the four images on GitHub's runner, pushes them to GitHub Container Registry and deploys them with Kamal to
+# the server (infra/kamal). Started by hand from the Actions tab. Choose "setup" only for the very first deploy
+# (it also starts Postgres, Valkey, ClamAV and kamal-proxy).
+
+on:
+  workflow_dispatch:
+    inputs:
+      first_time:
+        description: "First deploy (kamal setup: starts the database, cache and proxy too)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    env:
+      KAMAL_REGISTRY_SERVER: ghcr.io
+      KAMAL_REGISTRY_NAMESPACE: ${{ github.repository_owner }}
+      KAMAL_REGISTRY_USERNAME: ${{ github.actor }}
+      KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+      # Production secrets (the same names as the lines of .kamal/secrets written below).
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      APP_RW_DB_PASSWORD: ${{ secrets.APP_RW_DB_PASSWORD }}
+      WORKER_DB_PASSWORD: ${{ secrets.WORKER_DB_PASSWORD }}
+      ANALYTICS_DB_PASSWORD: ${{ secrets.ANALYTICS_DB_PASSWORD }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      WORKER_DATABASE_URL: ${{ secrets.WORKER_DATABASE_URL }}
+      MIGRATE_DATABASE_URL: ${{ secrets.MIGRATE_DATABASE_URL }}
+      VALKEY_URL: ${{ secrets.VALKEY_URL }}
+      BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+      INTERNAL_API_TOKEN: ${{ secrets.INTERNAL_API_TOKEN }}
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      ADMIN_PASSWORD_HASH: ${{ secrets.ADMIN_PASSWORD_HASH }}
+      CLOUDFLARE_ORIGIN_CERT: ${{ secrets.CLOUDFLARE_ORIGIN_CERT }}
+      CLOUDFLARE_ORIGIN_KEY: ${{ secrets.CLOUDFLARE_ORIGIN_KEY }}
+      CASHFREE_APP_ID: ${{ secrets.CASHFREE_APP_ID }}
+      CASHFREE_SECRET_KEY: ${{ secrets.CASHFREE_SECRET_KEY }}
+      CASHFREE_WEBHOOK_SECRET: ${{ secrets.CASHFREE_WEBHOOK_SECRET }}
+      CASHFREE_WEBHOOK_SECRET_PREVIOUS: ${{ secrets.CASHFREE_WEBHOOK_SECRET_PREVIOUS }}
+      CASHFREE_PAYOUT_CLIENT_ID: ${{ secrets.CASHFREE_PAYOUT_CLIENT_ID }}
+      CASHFREE_PAYOUT_CLIENT_SECRET: ${{ secrets.CASHFREE_PAYOUT_CLIENT_SECRET }}
+      MSG91_AUTH_KEY: ${{ secrets.MSG91_AUTH_KEY }}
+      MSG91_OTP_TEMPLATE_ID: ${{ secrets.MSG91_OTP_TEMPLATE_ID }}
+      MSG91_WEBHOOK_SECRET: ${{ secrets.MSG91_WEBHOOK_SECRET }}
+      MSG91_WEBHOOK_SECRET_PREVIOUS: ${{ secrets.MSG91_WEBHOOK_SECRET_PREVIOUS }}
+      EXPO_ACCESS_TOKEN: ${{ secrets.EXPO_ACCESS_TOKEN }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      SMTP_URL: ${{ secrets.SMTP_URL }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      TURNSTILE_SITE_KEY: ${{ secrets.TURNSTILE_SITE_KEY }}
+      TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: SSH key and pinned server identity
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Install Kamal
+        run: gem install --user-install --no-document kamal -v 2.13.0 && echo "$(ruby -e 'print Gem.user_dir')/bin" >> "$GITHUB_PATH"
+
+      - name: Write .kamal/secrets (values come from the environment above)
+        run: |
+          mkdir -p .kamal
+          for k in KAMAL_REGISTRY_PASSWORD POSTGRES_PASSWORD APP_RW_DB_PASSWORD WORKER_DB_PASSWORD ANALYTICS_DB_PASSWORD \
+            DATABASE_URL WORKER_DATABASE_URL MIGRATE_DATABASE_URL VALKEY_URL BETTER_AUTH_SECRET INTERNAL_API_TOKEN \
+            ADMIN_EMAIL ADMIN_PASSWORD_HASH CLOUDFLARE_ORIGIN_CERT CLOUDFLARE_ORIGIN_KEY \
+            CASHFREE_APP_ID CASHFREE_SECRET_KEY CASHFREE_WEBHOOK_SECRET CASHFREE_WEBHOOK_SECRET_PREVIOUS \
+            CASHFREE_PAYOUT_CLIENT_ID CASHFREE_PAYOUT_CLIENT_SECRET MSG91_AUTH_KEY MSG91_OTP_TEMPLATE_ID \
+            MSG91_WEBHOOK_SECRET MSG91_WEBHOOK_SECRET_PREVIOUS \
+            EXPO_ACCESS_TOKEN VAPID_PRIVATE_KEY SMTP_URL \
+            GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY SENTRY_DSN; do
+            echo "$k=\$$k"
+          done > .kamal/secrets
+
+      - name: API, worker, database and cache
+        run: kamal ${{ inputs.first_time && 'setup' || 'deploy' }} -c infra/kamal/deploy.yml
+
+      - name: Shop website
+        run: kamal deploy -c infra/kamal/deploy.web.yml
+
+      - name: Seller website
+        run: kamal deploy -c infra/kamal/deploy.seller-web.yml
+
+      - name: Admin panel
+        run: kamal deploy -c infra/kamal/deploy.admin-web.yml
+
+      - name: Remove the key from the runner
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519 .kamal/secrets
