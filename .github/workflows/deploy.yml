@@ -99,6 +99,23 @@ jobs:
             echo "$k=\$$k"
           done > .kamal/secrets
 
+      - name: Start the database, cache and virus scanner (only the ones not running yet)
+        env:
+          SERVER_IP: ${{ vars.SERVER_IP }}
+        run: |
+          ssh "deploy@$SERVER_IP" 'docker network inspect kamal >/dev/null 2>&1 || docker network create kamal'
+          for a in postgres valkey clamav; do
+            if ssh "deploy@$SERVER_IP" "docker ps -a --format '{{.Names}}' | grep -qx neikart-api-$a"; then
+              echo "$a already exists"
+            else
+              kamal accessory boot "$a" -c infra/kamal/deploy.yml
+            fi
+          done
+          for i in $(seq 1 60); do
+            ssh "deploy@$SERVER_IP" 'docker exec neikart-api-postgres pg_isready -q -U neikart -d neikart' && break
+            sleep 2
+          done
+
       - name: API, worker, database and cache
         run: kamal ${{ inputs.first_time && 'setup' || 'deploy' }} -c infra/kamal/deploy.yml
 
