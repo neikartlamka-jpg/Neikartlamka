@@ -150,8 +150,10 @@ jobs:
         run: rm -f ~/.ssh/id_ed25519 .kamal/secrets
 
   sites:
-    name: Website (${{ matrix.app }})
+    # Images build in parallel (no SSH needed); the release job below puts them on the server one at a time.
+    name: Build website (${{ matrix.app }})
     needs: api
+    if: inputs.rollback_to == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: production
@@ -162,6 +164,53 @@ jobs:
       fail-fast: false
       matrix:
         app: [web, seller-web, admin-web]
+    env:
+      KAMAL_REGISTRY_SERVER: ghcr.io
+      KAMAL_REGISTRY_NAMESPACE: ${{ github.repository_owner }}
+      KAMAL_REGISTRY_USERNAME: ${{ github.actor }}
+      KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+      # The only secrets the website configs use (infra/kamal/deploy.<app>.yml).
+      INTERNAL_API_TOKEN: ${{ secrets.INTERNAL_API_TOKEN }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
+      CLOUDFLARE_ORIGIN_CERT: ${{ secrets.CLOUDFLARE_ORIGIN_CERT }}
+      CLOUDFLARE_ORIGIN_KEY: ${{ secrets.CLOUDFLARE_ORIGIN_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Kamal
+        run: gem install --user-install --no-document kamal -v 2.13.0 && echo "$(ruby -e 'print Gem.user_dir')/bin" >> "$GITHUB_PATH"
+
+      - name: Write .kamal/secrets (values come from the environment above)
+        run: |
+          mkdir -p .kamal
+          for k in KAMAL_REGISTRY_PASSWORD INTERNAL_API_TOKEN SENTRY_DSN CLOUDFLARE_ORIGIN_CERT CLOUDFLARE_ORIGIN_KEY; do
+            echo "$k=\$$k"
+          done > .kamal/secrets
+
+      - name: Build and push the image
+        env:
+          APP: ${{ matrix.app }}
+        run: kamal build push -c "infra/kamal/deploy.$APP.yml"
+
+      - name: Remove secrets from the runner
+        if: always()
+        run: rm -f .kamal/secrets
+
+  release:
+    # One runner, one site at a time: the server's firewall allows only a few new SSH connections a minute
+    # (ufw limit 22), which made parallel site deploys time out.
+    name: Websites live
+    needs: [api, sites]
+    if: always() && needs.api.result == 'success' && (needs.sites.result == 'success' || needs.sites.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: production
+    permissions:
+      contents: read
+      packages: read
     env:
       KAMAL_REGISTRY_SERVER: ghcr.io
       KAMAL_REGISTRY_NAMESPACE: ${{ github.repository_owner }}
@@ -202,25 +251,30 @@ jobs:
         if: inputs.rollback_to != ''
         env:
           ROLLBACK_TO: ${{ inputs.rollback_to }}
-          APP: ${{ matrix.app }}
         run: |
           [[ "$ROLLBACK_TO" =~ ^[0-9a-f]{40}$ ]] || { echo "rollback_to must be a full 40-character commit id"; exit 1; }
-          kamal rollback "$ROLLBACK_TO" -c "infra/kamal/deploy.$APP.yml"
+          for app in web seller-web admin-web; do
+            kamal rollback "$ROLLBACK_TO" -c "infra/kamal/deploy.$app.yml"
+            sleep 30
+          done
 
-      - name: Build and deploy
+      - name: Deploy the websites, one at a time
         if: inputs.rollback_to == ''
-        env:
-          APP: ${{ matrix.app }}
-        # The server's firewall allows only a few new SSH connections a minute (ufw limit 22), and the three sites
-        # deploy at once: start them a little apart, and retry once after a pause if a connection still times out.
         run: |
-          case "$APP" in seller-web) sleep 30 ;; admin-web) sleep 60 ;; esac
-          cfg="infra/kamal/deploy.$APP.yml"
-          kamal deploy -c "$cfg" && exit 0
-          echo "::warning::Deploy of $APP failed once (often an SSH connection limit); retrying in 60 s"
-          sleep 60
-          kamal lock release -c "$cfg" || true
-          kamal deploy -c "$cfg"
+          failed=""
+          for app in web seller-web admin-web; do
+            cfg="infra/kamal/deploy.$app.yml"
+            ok=""
+            for attempt in 1 2 3; do
+              if kamal deploy --skip-push -c "$cfg"; then ok=1; break; fi
+              echo "::warning::Deploy of $app failed (attempt $attempt), often the SSH connection limit; waiting 90 s"
+              sleep 90
+              kamal lock release -c "$cfg" || true
+            done
+            [ -n "$ok" ] || failed="$failed $app"
+            sleep 30 # let the firewall's connection count reset before the next site
+          done
+          if [ -n "$failed" ]; then echo "::error::Not deployed:$failed"; exit 1; fi
 
       - name: Remove the key from the runner
         if: always()
@@ -228,7 +282,7 @@ jobs:
 
   checks:
     name: Live checks
-    needs: [api, sites]
+    needs: [api, release]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
