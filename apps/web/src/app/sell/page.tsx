@@ -16,7 +16,8 @@ import { getT } from "@/lib/prefs";
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
   return {
-    title: t("web.header.sell"),
+    // The name is already in it ("Sell on NEIKart"), so not the usual "· NEIKart" suffix.
+    title: { absolute: t("web.header.sell") },
     description: t("web.sell.metaDescription"),
     alternates: { canonical: "/sell" },
   };

@@ -1,5 +1,5 @@
 # Found a security problem in NEIKart (neikart.in and its apps)? Please tell us privately first.
-Contact: mailto:support@neikart.in
+Contact: mailto:neikart.lamka@gmail.com
 Expires: 2027-12-31T23:59:59Z
 Preferred-Languages: en, hi
 Canonical: https://neikart.in/.well-known/security.txt

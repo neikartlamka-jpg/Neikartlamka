@@ -115,10 +115,10 @@ env:
     TRUSTED_PROXY: cloudflare
     PASSKEY_RP_ID: neikart.in
     PASSKEY_ORIGINS: https://neikart.in,https://seller.neikart.in,https://admin.neikart.in
-    SUPPORT_EMAIL: support@neikart.in
+    SUPPORT_EMAIL: neikart.lamka@gmail.com
     # Admin browser push: public key (the private half is the VAPID_PRIVATE_KEY secret).
     VAPID_PUBLIC_KEY: BErbc6EzA0YikyUiD5jIMwo0Rf5m7hZmdj6A7ig69v0bbw6utJTy1nLuugm-0vhmwbdylQcu3zOMg059p382wxw
-    VAPID_SUBJECT: mailto:support@neikart.in
+    VAPID_SUBJECT: mailto:neikart.lamka@gmail.com
     EMAIL_FROM: "NEIKart <orders@neikart.in>"
   secret:
     - DATABASE_URL
