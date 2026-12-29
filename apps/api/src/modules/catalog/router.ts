@@ -1,5 +1,5 @@
 import { bestPromotion, deliveryEstimate } from "@toumun/domain";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { CategoryNode } from "@toumun/contracts";
 import { deliversTo } from "../../lib/delivery-area";
 import { applyDisplayFees } from "../../lib/delivery-fees";
@@ -20,6 +20,7 @@ import {
 } from "./repo";
 import { reviewPhotos } from "../account/review-photos";
 import { home } from "./home";
+import { searchSql, searchTerms } from "./search-terms";
 
 type ProductRow = {
   rating_avg: string;
@@ -127,31 +128,36 @@ const category = os.catalog.category.handler(async ({ input, context: { db } }) 
 });
 
 const search = os.catalog.search.handler(async ({ input, context: { db } }) => {
-  const q = input.q;
-  // Full-text match OR fuzzy title match (typos, transliterations). An empty query browses everything.
-  const match = q
-    ? sql`(p.search_vector @@ websearch_to_tsquery('simple', ${q}) or word_similarity(${q}, p.title) > 0.45 or p.title ilike ${`%${q}%`} or p.brand ilike ${`%${q}%`})`
-    : sql`true`;
-  const relevance = q
-    ? sql`(ts_rank(p.search_vector, websearch_to_tsquery('simple', ${q})) + word_similarity(${q}, p.title))`
-    : undefined;
+  const q = input.q?.trim() ?? "";
+  // Every word must match (title, brand, description or section names, with plurals and synonyms, so
+  // "mobile" finds smartphones). If nothing matches, try typo-tolerant title matching, then any one word.
+  const built = q ? searchSql(q) : null;
   const offset = decodeCursor(input.cursor);
-  const [page, facets] = await Promise.all([
+  const run = (match: SQL, limit = input.limit, at = offset) =>
     listProducts(db, {
       point: input.point,
       where: [match],
-      relevance,
+      relevance: built?.relevance,
       filters: input.filters,
       sort: input.sort,
-      limit: input.limit,
-      offset,
-    }),
-    listingFacets(db, { point: input.point, where: [match], filters: input.filters }),
-  ]);
+      limit,
+      offset: at,
+    });
+  const tiers = built?.tiers ?? [sql`true`];
+  let match = tiers[0]!;
+  let page = await run(match);
+  for (const next of tiers.slice(1)) {
+    if (page.total > 0) break;
+    // Page 2+ of a search that works can be past the end; only widen when the tier matched nothing at all.
+    if (offset > 0 && (await run(match, 1, 0)).total > 0) break;
+    match = next;
+    page = await run(match);
+  }
+  const facets = await listingFacets(db, { point: input.point, where: [match], filters: input.filters });
   let didYouMean: string | null = null;
   if (page.total === 0 && q) {
     const guess = await db.execute<{ title: string }>(sql`
-      select title from products where status = 'active' and similarity(title, ${q}) > 0.1
+      select title from products where status = 'active' and deleted_at is null and similarity(title, ${q}) > 0.1
       order by similarity(title, ${q}) desc limit 1`);
     didYouMean = guess.rows[0]?.title ?? null;
   }
@@ -168,16 +174,23 @@ const search = os.catalog.search.handler(async ({ input, context: { db } }) => {
 });
 
 const suggest = os.catalog.suggest.handler(async ({ input, context: { db } }) => {
-  const like = `%${input.q}%`;
+  const q = input.q.trim();
+  const built = searchSql(q);
+  if (!built) return { products: [], categories: [], stores: [] };
+  // Section and shop names match on any spelling of any word ("mobile" → "Mobiles & accessories").
+  const words = [...new Set(searchTerms(q).flat())].map((w) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+  const anyName = (col: SQL) => sql.join(words.map((w) => sql`${col} ilike ${w}`), sql` or `);
   const [products, cats, stores] = await Promise.all([
     db.execute<{ title: string; slug: string }>(sql`
-      select title, slug from products where status = 'active' and deleted_at is null
-        and (title ilike ${like} or word_similarity(${input.q}, title) > 0.45)
-      order by word_similarity(${input.q}, title) desc, sold_count desc limit 6`),
+      select p.title, p.slug from products p
+        join categories c on c.id = p.category_id
+        join stores svc on svc.id = p.store_id and svc.deleted_at is null
+      where p.status = 'active' and p.deleted_at is null and (${built.tiers[0]} or ${built.tiers[1]})
+      order by ${built.relevance} desc, p.sold_count desc limit 6`),
     db.execute<{ name: string; path: string }>(sql`
-      select name, path::text from categories where is_active and name ilike ${like} order by depth limit 3`),
+      select name, path::text from categories where is_active and (${anyName(sql`name`)}) order by depth, name limit 3`),
     db.execute<{ name: string; slug: string }>(sql`
-      select name, slug from stores where deleted_at is null and (name ilike ${like} or owner_name ilike ${like}) limit 3`),
+      select name, slug from stores where deleted_at is null and (${anyName(sql`name`)} or ${anyName(sql`owner_name`)}) limit 3`),
   ]);
   return {
     products: products.rows,

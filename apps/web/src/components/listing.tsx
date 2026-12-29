@@ -11,6 +11,9 @@ import { ProductGrid } from "./product-card";
 import { FilterForm, ShowResultsButton, type CountQuery } from "./filter-form";
 import { SortSelect } from "./sort-select";
 
+/** Whole rupees with Indian grouping (₹12,499), short enough for the narrow price boxes. */
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
 interface Facets {
   stores: { slug: string; name: string; count: number }[];
   brands: { slug: string; name: string; count: number }[];
@@ -67,7 +70,7 @@ function Filters({
               inputMode="numeric"
               pattern="[0-9]*"
               defaultValue={typeof sp.min === "string" ? sp.min : ""}
-              placeholder={t("web.filter.min", { amount: `₹${Math.floor(facets.price.min / 100)}` })}
+              placeholder={facets.price.max > 0 ? t("web.filter.min", { amount: rupees(Math.floor(facets.price.min / 100)) }) : undefined}
               className={inputClass}
             />
           </label>
@@ -78,7 +81,7 @@ function Filters({
               inputMode="numeric"
               pattern="[0-9]*"
               defaultValue={typeof sp.max === "string" ? sp.max : ""}
-              placeholder={t("web.filter.max", { amount: `₹${Math.ceil(facets.price.max / 100)}` })}
+              placeholder={facets.price.max > 0 ? t("web.filter.max", { amount: rupees(Math.ceil(facets.price.max / 100)) }) : undefined}
               className={inputClass}
             />
           </label>

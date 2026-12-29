@@ -17,12 +17,12 @@ import { CompareToggle } from "./discovery/compare-toggle";
 import { WishlistHeart } from "./discovery/wishlist-heart";
 
 /**
- * Card rating: "★ 4.8 · 21" in ink with an amber star. Shown only from 3 ratings up; below that the
+ * Card rating: "★ 4.8 · 21" in ink with an amber star. Shown from the first rating, always with the count; with none the
  * card says "No reviews yet" (never "New", which reads as the item's condition).
  */
 export function CardRating({ value, count }: { value: number; count: number }) {
   const t = useT();
-  if (count < 3) return <span className="text-caption text-ink-3">{t("web.card.noReviews")}</span>;
+  if (count < 1) return <span className="text-caption text-ink-3">{t("web.card.noReviews")}</span>;
   return (
     <span className="inline-flex items-center gap-1 text-caption text-ink-2">
       <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 fill-warning">
@@ -103,7 +103,9 @@ export function ProductCard({
           )}
         >
           {p.adId ? <Badge className="bg-surface/90">{t("web.card.sponsored")}</Badge> : null}
-          {p.isSecondHand ? <Badge className="bg-surface/90 text-ink">{t("footer.secondHand")}</Badge> : null}
+          {p.isSecondHand ? (
+            <Badge className="bg-surface/90 text-ink">{t("footer.secondHand")}</Badge>
+          ) : null}
         </div>
         <WishlistHeart productId={p.id} title={p.title} className="absolute top-1.5 right-1.5" />
         {/* Compare: on larger screens only, where there is room for the side-by-side table.
@@ -148,7 +150,10 @@ export function ProductCard({
         />
         <OfferNote offer={p.offer} compact />
         <p className="mt-0.5 truncate text-caption text-ink-3">
-          {p.store.isPlatformOwned ? t("web.card.soldByNeikart") : t("web.card.soldByShop", { shop: p.store.name })} · {p.store.locality}
+          {p.store.isPlatformOwned
+            ? t("web.card.soldByNeikart")
+            : t("web.card.soldByShop", { shop: p.store.name })}{" "}
+          · {p.store.locality}
         </p>
         <div className="relative z-10 mt-auto pt-2.5">
           <AddButton p={p} full />
