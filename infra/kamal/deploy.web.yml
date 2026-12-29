@@ -34,6 +34,13 @@ proxy:
     interval: 3
     timeout: 3
 
+# Containers log to the system journal (infra/server/harden.sh keeps it 400 days for CERT-In / DPDP). Setting the
+# driver here also stops Kamal adding its default "max-size" log option, which journald doesn't accept.
+logging:
+  driver: journald
+  options:
+    tag: "{{.Name}}"
+
 # Root login is off on the server (infra/server/harden.sh); Kamal logs in as the deploy user (docker group).
 ssh:
   user: deploy
