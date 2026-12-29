@@ -58,7 +58,7 @@ RUN pnpm --filter "@toumun/${APP}" build && \
     cp -r apps/${APP}/.next/standalone/. /out/ && \
     mkdir -p /out/apps/${APP}/.next && \
     cp -r apps/${APP}/.next/static /out/apps/${APP}/.next/static && \
-    if [ -d apps/${APP}/public ]; then cp -r apps/${APP}/public /out/apps/${APP}/public; fi
+    if [ -d apps/${APP}/public ]; then mkdir -p /out/apps/${APP}/public && cp -r apps/${APP}/public/. /out/apps/${APP}/public/; fi
 
 # ---------- runtime ----------
 FROM node:${NODE_VERSION}-slim AS runtime

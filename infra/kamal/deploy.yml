@@ -74,6 +74,11 @@ registry:
 
 builder:
   arch: amd64
+  # Layers are cached in GHCR between deploys, so an unchanged dependency install or build step is reused.
+  cache:
+    type: registry
+    options: mode=max
+    image: neikart-api-build-cache
   # Build from the working tree (the repo is not a git checkout, so Kamal's default git-archive context can't be used).
   context: .
   dockerfile: infra/docker/api.Dockerfile

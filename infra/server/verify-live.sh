@@ -32,6 +32,14 @@ check "api         https://api.$DOMAIN/up -> 200"               '[ "$(status htt
 check "api reads   catalog categories -> 200"                   '[ "$(status -X POST -H "content-type: application/json" -d "{\"json\":{}}" https://api.$DOMAIN/rpc/catalog/categories)" = 200 ]'
 check "plain http redirects to https"                           '[[ "$(status http://$DOMAIN/)" =~ ^30[178]$ ]]'
 
+echo "== Public files and edge caching"
+check "shop serves its logo file"                               '[ "$(status https://$DOMAIN/brand/logo-192.webp)" = 200 ]'
+check "seller site serves its logo file"                        '[ "$(status https://seller.$DOMAIN/brand/logo-192.webp)" = 200 ]'
+check "admin serves its logo file"                              '[ "$(status https://admin.$DOMAIN$ADMIN_PATH/brand/logo-192.webp)" = 200 ]'
+check "security.txt published"                                  '[ "$(status https://$DOMAIN/.well-known/security.txt)" = 200 ]'
+check "category photos cached at Cloudflare's edge"             'hdr="$(curl -s -o /dev/null -D - https://api.$DOMAIN/media/categories/fashion/400.webp)"; grep -qiE "^cf-cache-status: (HIT|MISS|EXPIRED|REVALIDATED)" <<<"$hdr"'
+check "site scripts cached for a year (immutable)"              'page="$(curl -s https://$DOMAIN/)"; js="$(grep -o "/_next/static/[^\"]*\.js" <<<"$page" | sed -n 1p)"; hdr="$(curl -s -o /dev/null -D - "https://$DOMAIN$js")"; grep -qi "^cache-control:.*immutable" <<<"$hdr"'
+
 echo "== Security headers"
 # shellcheck disable=SC2034  # H and A are read inside the check strings
 H="$(headers "https://$DOMAIN/")"

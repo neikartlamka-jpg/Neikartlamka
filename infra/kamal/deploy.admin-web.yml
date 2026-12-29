@@ -51,6 +51,11 @@ registry:
 
 builder:
   arch: amd64
+  # Layers are cached in GHCR between deploys, so an unchanged dependency install or build step is reused.
+  cache:
+    type: registry
+    options: mode=max
+    image: neikart-admin-web-build-cache
   context: .
   dockerfile: infra/docker/next.Dockerfile
   args:

@@ -1,7 +1,8 @@
 name: Deploy
 
-# Builds the four images on GitHub's runner, pushes them to GitHub Container Registry and deploys them with Kamal to
-# the server (infra/kamal). Started by hand from the Actions tab. Choose "setup" only for the very first deploy
+# Builds the four images on GitHub's runners, pushes them to GitHub Container Registry and deploys them with Kamal to
+# the server (infra/kamal): the API first (database backup and migrations included), then the three websites side
+# by side, then live checks. Build layers are cached in GHCR, so a deploy only rebuilds what changed. Started by hand from the Actions tab. Choose "setup" only for the very first deploy
 # (it also starts Postgres, Valkey, ClamAV and kamal-proxy).
 #
 # Rollback: fill in "rollback_to" with the commit id of an earlier deploy (the 40-character id shown on that Deploy
@@ -28,10 +29,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Build and deploy
+  api:
+    name: API, worker, database and cache
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 45
     environment: production
     permissions:
       contents: read
@@ -132,33 +133,97 @@ jobs:
           SERVER_IP: ${{ vars.SERVER_IP }}
         run: ssh "deploy@$SERVER_IP" 'sh -s' < infra/backup/local-dump.sh
 
-      - name: Roll back every app to an earlier version
+      - name: Roll the API and worker back to an earlier version
         if: inputs.rollback_to != ''
         env:
           ROLLBACK_TO: ${{ inputs.rollback_to }}
         run: |
           [[ "$ROLLBACK_TO" =~ ^[0-9a-f]{40}$ ]] || { echo "rollback_to must be a full 40-character commit id"; exit 1; }
-          for c in deploy deploy.web deploy.seller-web deploy.admin-web; do
-            kamal rollback "$ROLLBACK_TO" -c "infra/kamal/$c.yml"
-          done
+          kamal rollback "$ROLLBACK_TO" -c infra/kamal/deploy.yml
 
       - name: API, worker, database and cache
         if: inputs.rollback_to == ''
         run: kamal ${{ inputs.first_time && 'setup' || 'deploy' }} -c infra/kamal/deploy.yml
 
-      - name: Shop website
-        if: inputs.rollback_to == ''
-        run: kamal deploy -c infra/kamal/deploy.web.yml
+      - name: Remove the key from the runner
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519 .kamal/secrets
 
-      - name: Seller website
-        if: inputs.rollback_to == ''
-        run: kamal deploy -c infra/kamal/deploy.seller-web.yml
+  sites:
+    name: Website (${{ matrix.app }})
+    needs: api
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web, seller-web, admin-web]
+    env:
+      KAMAL_REGISTRY_SERVER: ghcr.io
+      KAMAL_REGISTRY_NAMESPACE: ${{ github.repository_owner }}
+      KAMAL_REGISTRY_USERNAME: ${{ github.actor }}
+      KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+      # The only secrets the website configs use (infra/kamal/deploy.<app>.yml).
+      INTERNAL_API_TOKEN: ${{ secrets.INTERNAL_API_TOKEN }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
+      CLOUDFLARE_ORIGIN_CERT: ${{ secrets.CLOUDFLARE_ORIGIN_CERT }}
+      CLOUDFLARE_ORIGIN_KEY: ${{ secrets.CLOUDFLARE_ORIGIN_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Admin panel
-        if: inputs.rollback_to == ''
-        run: kamal deploy -c infra/kamal/deploy.admin-web.yml
+      - name: SSH key and pinned server identity
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-      - name: Live checks after the change
+      - name: Install Kamal
+        run: gem install --user-install --no-document kamal -v 2.13.0 && echo "$(ruby -e 'print Gem.user_dir')/bin" >> "$GITHUB_PATH"
+
+      - name: Write .kamal/secrets (values come from the environment above)
+        run: |
+          mkdir -p .kamal
+          for k in KAMAL_REGISTRY_PASSWORD INTERNAL_API_TOKEN SENTRY_DSN CLOUDFLARE_ORIGIN_CERT CLOUDFLARE_ORIGIN_KEY; do
+            echo "$k=\$$k"
+          done > .kamal/secrets
+
+      - name: Roll back to an earlier version
+        if: inputs.rollback_to != ''
+        env:
+          ROLLBACK_TO: ${{ inputs.rollback_to }}
+          APP: ${{ matrix.app }}
+        run: |
+          [[ "$ROLLBACK_TO" =~ ^[0-9a-f]{40}$ ]] || { echo "rollback_to must be a full 40-character commit id"; exit 1; }
+          kamal rollback "$ROLLBACK_TO" -c "infra/kamal/deploy.$APP.yml"
+
+      - name: Build and deploy
+        if: inputs.rollback_to == ''
+        env:
+          APP: ${{ matrix.app }}
+        run: kamal deploy -c "infra/kamal/deploy.$APP.yml"
+
+      - name: Remove the key from the runner
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519 .kamal/secrets
+
+  checks:
+    name: Live checks
+    needs: [api, sites]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every site answers through Cloudflare
         env:
           DOMAIN: ${{ vars.DOMAIN }}
         run: |
@@ -167,7 +232,3 @@ jobs:
             echo "$code $u"
             [ "$code" = 200 ] || exit 1
           done
-
-      - name: Remove the key from the runner
-        if: always()
-        run: rm -f ~/.ssh/id_ed25519 .kamal/secrets
