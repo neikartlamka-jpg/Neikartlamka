@@ -1,9 +1,10 @@
 import Image from "next/image";
 import { cn } from "@toumun/ui-web";
 
-// Full logo from public/brand/logo.jpeg, background made transparent and trimmed (public/brand/logo-*.webp).
-const LOGO_W = 1055;
-const LOGO_H = 384;
+// The full logo cut out on a transparent background and trimmed (public/brand/logo-96/192/384.webp, made from
+// logo.png: stray background pixels removed, white edge fringe taken out so it sits cleanly on the navy header).
+const LOGO_W = 530;
+const LOGO_H = 192;
 
 /** The complete logo, never cropped. Height comes from the class; width follows the aspect ratio. */
 export function Logo({
@@ -15,7 +16,7 @@ export function Logo({
 }) {
   return (
     <Image
-      src="/brand/logo-384.webp"
+      src="/brand/logo-192.webp"
       alt=""
       width={LOGO_W}
       height={LOGO_H}

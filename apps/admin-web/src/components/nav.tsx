@@ -16,7 +16,7 @@ import { CaretDown, List, X } from "@phosphor-icons/react";
 import { cn, SelvedgeStripe } from "@toumun/ui-web";
 import { RouteIcon } from "@/components/route-icon";
 import { useStaff } from "@/components/staff";
-import { BASE_PATH } from "@/lib/base-path";
+import { BASE_PATH, withBase } from "@/lib/base-path";
 import {
   activeNavId,
   routeTitle,
@@ -206,18 +206,12 @@ function NavList({
   );
 }
 
-/** Text-only brand: "NEIKart" with the admin tag. */
+/** The NEIKart logo (transparent cut-out, public/brand/logo-192.webp) with the admin tag. */
 export function Brand({ onDark = true }: { onDark?: boolean }) {
   return (
-    <span className="inline-flex items-baseline gap-2">
-      <span
-        className={cn(
-          "text-h3 leading-none tracking-[-0.02em]",
-          onDark ? "text-white" : "text-ink",
-        )}
-      >
-        <span className="font-semibold">NEI</span>Kart
-      </span>{" "}
+    <span className="inline-flex items-center gap-2">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a fixed 530×192 brand file, no resizing needed */}
+      <img src={withBase("/brand/logo-192.webp")} alt="NEIKart" width={530} height={192} className="h-7 w-auto shrink-0" />{" "}
       <span
         className={cn(
           "rounded-xs px-1.5 py-0.5 text-micro font-semibold",

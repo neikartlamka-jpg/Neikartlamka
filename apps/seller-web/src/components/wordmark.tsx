@@ -1,9 +1,10 @@
 import Image from "next/image";
 import { cn } from "@toumun/ui-web";
 
-// Full logo from public/brand/logo.jpeg, background made transparent and trimmed (public/brand/logo-*.webp).
-const LOGO_W = 1055;
-const LOGO_H = 384;
+// The full logo cut out on a transparent background and trimmed (public/brand/logo-96/192/384.webp, made from
+// logo.png: stray background pixels removed, white edge fringe taken out so it sits cleanly on the navy header).
+const LOGO_W = 530;
+const LOGO_H = 192;
 
 /** The complete logo, never cropped. Height comes from the class; width follows the aspect ratio. */
 export function Logo({
@@ -15,7 +16,7 @@ export function Logo({
 }) {
   return (
     <Image
-      src="/brand/logo-384.webp"
+      src="/brand/logo-192.webp"
       alt=""
       width={LOGO_W}
       height={LOGO_H}
@@ -26,13 +27,12 @@ export function Logo({
   );
 }
 
-/** The NEIKart name set as text (the owner's choice for every header), with "Seller Hub" after it. */
+/** The NEIKart logo (the owner's choice for every header, 29 Dec), with "Seller Hub" after it. */
 export function Wordmark({ className, hub = true }: { className?: string; hub?: boolean }) {
   return (
-    <span className={cn("inline-flex items-baseline gap-2 whitespace-nowrap", className)}>
-      <span className="text-h3 leading-none font-semibold tracking-[-0.02em] text-navy">
-        NEIKart
-      </span>
+    <span className={cn("inline-flex items-center gap-2 whitespace-nowrap", className)}>
+      <Logo className="h-7" />
+      <span className="sr-only">NEIKart</span>
       {/* A space so the name reads "NEIKart Seller Hub" to screen readers and copy-paste. */}
       {hub ? " " : null}
       {hub ? (

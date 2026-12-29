@@ -3,7 +3,7 @@ import Link from "@/components/link";
 import { CaretLeft, LockKey, Question } from "@phosphor-icons/react/ssr";
 import { SelvedgeStripe } from "@toumun/ui-web";
 import { Checkout } from "@/components/checkout/checkout";
-import { BrandName } from "@/components/wordmark";
+import { Logo } from "@/components/wordmark";
 import { api } from "@/lib/api";
 import { getT } from "@/lib/prefs";
 import { getMe, userApi } from "@/lib/session";
@@ -35,7 +35,7 @@ export default async function CheckoutPage() {
             <span className="max-sm:sr-only">{t("checkout.backToCart")}</span>
           </Link>
           <Link href="/" aria-label={t("nav.homeLink")} className="inline-flex h-11 items-center rounded-sm px-1">
-            <BrandName className="text-[1.375rem]" />
+            <Logo className="h-8" />
           </Link>
           <p className="ml-auto inline-flex items-center gap-1.5 text-body-sm font-medium text-ink-2">
             <LockKey size={18} aria-hidden className="text-success" /> {t("checkout.secure")}

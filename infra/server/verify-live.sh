@@ -31,13 +31,13 @@ check "admin       https://admin.$DOMAIN$ADMIN_PATH/signin -> 200" '[ "$(status 
 check "api         https://api.$DOMAIN/up -> 200"               '[ "$(status https://api.$DOMAIN/up)" = 200 ]'
 check "api reads   catalog categories -> 200"                   '[ "$(status -X POST -H "content-type: application/json" -d "{\"json\":{}}" https://api.$DOMAIN/rpc/catalog/categories)" = 200 ]'
 check "plain http redirects to https"                           '[[ "$(status http://$DOMAIN/)" =~ ^30[178]$ ]]'
-check "served by Cloudflare"                                    'headers https://$DOMAIN/ | grep -qi "^server: cloudflare"'
 
 echo "== Security headers"
 # shellcheck disable=SC2034  # H and A are read inside the check strings
 H="$(headers "https://$DOMAIN/")"
 # shellcheck disable=SC2034  # read inside the check strings
 A="$(headers "https://admin.$DOMAIN$ADMIN_PATH/signin")"
+check "served by Cloudflare"                                    'grep -qi "^server: cloudflare" <<<"$H"'
 check "HSTS on the shop"                                        'grep -qi "^strict-transport-security:" <<<"$H"'
 check "CSP with a nonce on the shop"                            'grep -qi "^content-security-policy:.*nonce-" <<<"$H"'
 check "admin cannot be framed (frame-ancestors none)"           'grep -qi "frame-ancestors .none." <<<"$A"'
@@ -63,7 +63,7 @@ done
 for r in neikart-api-api neikart-api-worker neikart-web-web neikart-seller-web-web neikart-admin-web-web; do
   check "app container $r running"                              'grep -q "^$r-.* Up" <<<"$P"'
 done
-check "api container is read-only with no capabilities"         'remote "docker inspect --format \"{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}}\" \$(docker ps -qf name=neikart-api-api)" | grep -q "true \[all\]"'
+check "api container is read-only with no capabilities"         'remote "docker inspect --format \"{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}}\" \$(docker ps -qf name=neikart-api-api)" | grep -qi "true \[all\]"'
 check "database has the schema (100+ tables)"                   '[ "$(remote "docker exec neikart-api-postgres psql -U neikart -d neikart -Atc \"select count(*) from information_schema.tables where table_schema='"'"'public'"'"'\"")" -gt 100 ]'
 check "app logins enabled (app_rw, worker)"                     '[ "$(remote "docker exec neikart-api-postgres psql -U neikart -d neikart -Atc \"select count(*) from pg_roles where rolname in ('"'"'app_rw'"'"','"'"'worker'"'"') and rolcanlogin\"")" = 2 ]'
 check "worker has started its jobs"                             'remote "docker logs \$(docker ps -qf name=neikart-api-worker) 2>&1" | grep -q "Worker running"'

@@ -1,13 +1,13 @@
 /**
  * Reference data a fresh database needs before anyone can sell: the Churachandpur pincodes, the Lamka localities and
- * the category tree. No shops, products or people. Safe in production and safe to run again: rows that already exist
+ * the category tree with its photos. No shops, products or people. Safe in production and safe to run again: rows that already exist
  * are left alone, so changes the owner made in the admin panel (delivery switched on or off, Lamka town localities)
  * are kept.
  *
  *   pnpm --filter @toumun/db reference              (uses MIGRATE_DATABASE_URL, else DATABASE_URL)
  *
- * Delivery starts on only for Lamka (795006) and Churachandpur town (795128), phase4plan.md section 1. The
- * second-hand categories are created switched off until the CA confirms how their invoices are taxed (section 10).
+ * Delivery starts on only for Lamka (795006) and Churachandpur town (795128), phase4plan.md section 1. Second hand
+ * is on at the owner's request (29 Dec); the CA still has to confirm how its invoices are taxed (section 10).
  */
 import "dotenv/config";
 import { sql } from "drizzle-orm";
@@ -29,12 +29,17 @@ async function category(
   const path = parent ? `${parent.path}.${c.slug.replace(/-/g, "_")}` : c.slug.replace(/-/g, "_");
   const inserted = await db.execute<{ id: string }>(sql`
     insert into categories (parent_id, name, slug, path, depth, default_hsn, default_gst_rate_bps, return_window_days,
-      requires_legal_metrology, is_second_hand, sort, is_active)
+      requires_legal_metrology, is_second_hand, sort, is_active, image_key)
     values (${parent?.id ?? null}, ${c.name}, ${c.slug}, ${path}::ltree, ${path.split(".").length}, ${c.hsn ?? null},
-      ${c.gstBps}, ${c.returnDays}, ${c.legal ?? false}, ${c.isSecondHand ?? false}, ${sort}, ${!c.isSecondHand})
+      ${c.gstBps}, ${c.returnDays}, ${c.legal ?? false}, ${c.isSecondHand ?? false}, ${sort}, true, ${`categories/${c.slug}`})
     on conflict (path) do nothing
     returning id`);
   categories += inserted.rows.length;
+  // The category photos (apps/api/.media/categories, copied to the media volume) for rows made before they existed;
+  // a photo the owner picked in the admin panel is kept.
+  await db.execute(
+    sql`update categories set image_key = ${`categories/${c.slug}`} where path = ${path}::ltree and image_key is null`,
+  );
   const id =
     inserted.rows[0]?.id ??
     (await db.execute<{ id: string }>(sql`select id from categories where path = ${path}::ltree`))

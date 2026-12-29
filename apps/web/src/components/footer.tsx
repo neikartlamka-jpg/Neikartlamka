@@ -2,7 +2,7 @@ import Link from "@/components/link";
 import { ArrowRight } from "@phosphor-icons/react/ssr";
 import { SelvedgeStripe } from "@toumun/ui-web";
 import { ConsumerHelplineLine } from "./consumer-helpline";
-import { BrandName } from "./wordmark";
+import { Logo } from "./wordmark";
 import { getT } from "@/lib/prefs";
 
 const groups = [
@@ -56,7 +56,7 @@ export async function Footer() {
         <div className="container-page grid gap-10 py-10 lg:grid-cols-[minmax(0,22rem)_1fr] lg:gap-16 lg:py-14">
           <div>
             <Link href="/" aria-label={t("nav.homeLink")} className="inline-flex rounded-sm">
-              <BrandName className="text-[1.75rem]" />
+              <Logo className="h-12" priority={false} />
             </Link>
             <p className="max-w-xs mt-3 text-body text-pretty text-ink-2">{t("footer.about")}</p>
             <Link

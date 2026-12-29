@@ -10,7 +10,7 @@ import { AccountMenu, NotificationBell } from "./header-account";
 import { LocationPicker } from "./location-picker";
 import { MegaMenu } from "./mega-menu";
 import { SearchBox } from "./search-box";
-import { BrandName } from "./wordmark";
+import { Logo } from "./wordmark";
 
 /**
  * A woven selvedge edge, then the navy bar (name, deliver-to, search, you, orders, cart) over a white
@@ -38,7 +38,7 @@ export async function Header() {
             aria-label={t("nav.homeLink")}
             className="mr-auto -ml-1 inline-flex h-11 items-center rounded-sm px-1"
           >
-            <BrandName onDark className="text-[1.375rem]" />
+            <Logo className="h-8" />
           </Link>
           {/* No account button here: the bottom bar's Account tab shows at the same widths (both lg:hidden). */}
           <NotificationBell signedIn={!!me} />
@@ -80,7 +80,7 @@ export async function Header() {
               className="-ml-2 inline-flex h-12 shrink-0 items-center rounded-sm px-2 hover:bg-white/10"
               aria-label={t("nav.homeLink")}
             >
-              <BrandName onDark className="text-[1.625rem]" />
+              <Logo className="h-10" />
             </Link>
             <div className="max-w-56 min-w-0 shrink-0">
               <LocationPicker
