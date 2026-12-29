@@ -28,4 +28,11 @@ printf 'MIGRATE_DATABASE_URL=%s\n' "$MIGRATE_DATABASE_URL" | ssh "deploy@$host" 
 #    Same passwords every run, so running it again changes nothing.
 echo "Setting database logins ..."
 ssh "deploy@$host" </dev/null 'docker exec neikart-api-postgres sh -c '"'"'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v app_rw_password="$APP_RW_DB_PASSWORD" -v worker_password="$WORKER_DB_PASSWORD" -v analytics_password="$ANALYTICS_DB_PASSWORD" -f /etc/neikart/roles.sql'"'"
+echo "Applying Postgres settings (infra/postgres/tuning.sql) ..."
+ssh "deploy@$host" 'docker exec -i neikart-api-postgres sh -c '"'"'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'"'" < infra/postgres/tuning.sql >/dev/null
+pending="$(ssh "deploy@$host" </dev/null 'docker exec neikart-api-postgres sh -c '"'"'psql -Atq -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select count(*) from pg_settings where pending_restart"'"'")"
+if [ "$pending" != "0" ]; then
+  echo "Restarting Postgres for $pending changed setting(s) ..."
+  ssh "deploy@$host" </dev/null 'docker restart neikart-api-postgres >/dev/null && for i in $(seq 1 60); do docker exec neikart-api-postgres pg_isready -q && exit 0; sleep 1; done; exit 1'
+fi
 echo "Database ready."

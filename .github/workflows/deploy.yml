@@ -3,6 +3,10 @@ name: Deploy
 # Builds the four images on GitHub's runner, pushes them to GitHub Container Registry and deploys them with Kamal to
 # the server (infra/kamal). Started by hand from the Actions tab. Choose "setup" only for the very first deploy
 # (it also starts Postgres, Valkey, ClamAV and kamal-proxy).
+#
+# Rollback: fill in "rollback_to" with the commit id of an earlier deploy (the 40-character id shown on that Deploy
+# run). Every app goes back to that version's containers, which Kamal keeps on the server; nothing is rebuilt.
+# Safe because migrations only ever add (expand/contract, phase4plan.md section 3.2).
 
 on:
   workflow_dispatch:
@@ -11,6 +15,10 @@ on:
         description: "First deploy (kamal setup: starts the database, cache and proxy too)"
         type: boolean
         default: false
+      rollback_to:
+        description: "Roll back instead: commit id of an earlier deploy (leave empty to deploy this commit)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -107,28 +115,58 @@ jobs:
           # kamal-proxy logs to journald like everything else (Kamal's default max-size option is a json-file option).
           kamal proxy boot_config set -c infra/kamal/deploy.yml --log-max-size="" --docker-options="log-driver=journald"
           for a in postgres valkey clamav; do
+            # shellcheck disable=SC2029 # $a is meant to expand here, on the runner
             if ssh "deploy@$SERVER_IP" "docker ps -a --format '{{.Names}}' | grep -qx neikart-api-$a"; then
               echo "$a already exists"
             else
               kamal accessory boot "$a" -c infra/kamal/deploy.yml
             fi
           done
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             ssh "deploy@$SERVER_IP" 'docker exec neikart-api-postgres pg_isready -q -U neikart -d neikart' && break
             sleep 2
           done
 
+      - name: Database backup before changing anything
+        env:
+          SERVER_IP: ${{ vars.SERVER_IP }}
+        run: ssh "deploy@$SERVER_IP" 'sh -s' < infra/backup/local-dump.sh
+
+      - name: Roll back every app to an earlier version
+        if: inputs.rollback_to != ''
+        env:
+          ROLLBACK_TO: ${{ inputs.rollback_to }}
+        run: |
+          [[ "$ROLLBACK_TO" =~ ^[0-9a-f]{40}$ ]] || { echo "rollback_to must be a full 40-character commit id"; exit 1; }
+          for c in deploy deploy.web deploy.seller-web deploy.admin-web; do
+            kamal rollback "$ROLLBACK_TO" -c "infra/kamal/$c.yml"
+          done
+
       - name: API, worker, database and cache
+        if: inputs.rollback_to == ''
         run: kamal ${{ inputs.first_time && 'setup' || 'deploy' }} -c infra/kamal/deploy.yml
 
       - name: Shop website
+        if: inputs.rollback_to == ''
         run: kamal deploy -c infra/kamal/deploy.web.yml
 
       - name: Seller website
+        if: inputs.rollback_to == ''
         run: kamal deploy -c infra/kamal/deploy.seller-web.yml
 
       - name: Admin panel
+        if: inputs.rollback_to == ''
         run: kamal deploy -c infra/kamal/deploy.admin-web.yml
+
+      - name: Live checks after the change
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+        run: |
+          for u in "https://$DOMAIN/" "https://seller.$DOMAIN/signin" "https://admin.$DOMAIN/adminowner/signin" "https://api.$DOMAIN/up"; do
+            code="$(curl -s -o /dev/null -m 30 -w '%{http_code}' "$u")"
+            echo "$code $u"
+            [ "$code" = 200 ] || exit 1
+          done
 
       - name: Remove the key from the runner
         if: always()
