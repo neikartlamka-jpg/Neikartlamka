@@ -22,6 +22,9 @@ servers:
       tmpfs: /tmp:rw,noexec,nosuid,size=64m
       cap-drop: all
       security-opt: no-new-privileges
+      # Fixed name on the kamal network, so the three Next sites reach the API from inside the server
+      # (API_URL=http://neikart-api:4000) instead of going out to Cloudflare and back.
+      network-alias: neikart-api
   worker:
     hosts:
       - 93.127.185.224

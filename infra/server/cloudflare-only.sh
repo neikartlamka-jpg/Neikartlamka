@@ -18,9 +18,13 @@ apply() { # $1 = iptables|ip6tables, $2 = ipset family, $3 = ranges
   done
   ipset swap "$tmp" "$set" && ipset destroy "$tmp"
   $tool -N DOCKER-USER 2>/dev/null || true
-  # Rebuild our two rules at the top of DOCKER-USER: new connections to 80/443 from outside Cloudflare are dropped.
+  # Rebuild our rule at the top of DOCKER-USER: new connections coming IN to the published 80/443 (DNAT to
+  # kamal-proxy) from outside Cloudflare are dropped. Matching on DNAT matters: without it the rule also dropped the
+  # containers' own outgoing HTTPS calls (to the API via Cloudflare, Cashfree, MSG91 ...), since those leave from
+  # a container address that is not Cloudflare's either.
   while $tool -D DOCKER-USER -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -m set ! --match-set "$set" src -j DROP 2>/dev/null; do :; done
-  $tool -I DOCKER-USER 1 -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -m set ! --match-set "$set" src -j DROP
+  while $tool -D DOCKER-USER -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -m conntrack --ctstate DNAT -m set ! --match-set "$set" src -j DROP 2>/dev/null; do :; done
+  $tool -I DOCKER-USER 1 -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -m conntrack --ctstate DNAT -m set ! --match-set "$set" src -j DROP
 }
 apply iptables inet "$v4"
 apply ip6tables inet6 "$v6"

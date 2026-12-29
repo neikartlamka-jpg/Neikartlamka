@@ -70,7 +70,8 @@ env:
     NODE_ENV: production
     PORT: 3001
     # Server-side calls from Next to the API.
-    API_URL: https://api.neikart.in
+    # Server-side calls stay inside the server (network alias set in deploy.yml); browsers use NEXT_PUBLIC_API_URL.
+    API_URL: http://neikart-api:4000
   secret:
     - INTERNAL_API_TOKEN
     - SENTRY_DSN

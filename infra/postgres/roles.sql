@@ -19,6 +19,9 @@ ALTER ROLE readonly_analytics LOGIN PASSWORD :'analytics_password' CONNECTION LI
 -- The job queue (pg-boss) lives in its own schema, owned by the worker; the API only reads it for the admin
 -- System page.
 CREATE SCHEMA IF NOT EXISTS pgboss AUTHORIZATION worker;
+-- pg-boss runs "CREATE SCHEMA IF NOT EXISTS pgboss" on start, and Postgres checks CREATE on the database before it
+-- sees the schema already exists ("permission denied for database"), so the worker needs that one privilege.
+DO $$ BEGIN EXECUTE format('GRANT CREATE ON DATABASE %I TO worker', current_database()); END $$;
 GRANT USAGE ON SCHEMA pgboss TO app_rw;
 ALTER DEFAULT PRIVILEGES FOR ROLE worker IN SCHEMA pgboss GRANT SELECT ON TABLES TO app_rw;
 GRANT SELECT ON ALL TABLES IN SCHEMA pgboss TO app_rw;
