@@ -24,7 +24,9 @@ proxy:
     # Let's Encrypt can't validate here: the firewall only lets Cloudflare reach ports 80/443.
     certificate_pem: CLOUDFLARE_ORIGIN_CERT
     private_key_pem: CLOUDFLARE_ORIGIN_KEY
-  host: neikart.in
+  hosts:
+    - neikart.in
+    - www.neikart.in
   app_port: 3000
   healthcheck:
     # Static file every app serves without auth or an API call.
