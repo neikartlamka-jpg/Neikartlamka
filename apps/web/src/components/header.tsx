@@ -38,7 +38,7 @@ export async function Header() {
             aria-label={t("nav.homeLink")}
             className="mr-auto -ml-1 inline-flex h-11 items-center rounded-sm px-1"
           >
-            <Logo className="h-8" />
+            <Logo className="h-8" sizes="88px" />
           </Link>
           {/* No account button here: the bottom bar's Account tab shows at the same widths (both lg:hidden). */}
           <NotificationBell signedIn={!!me} />
@@ -105,7 +105,10 @@ export async function Header() {
           </div>
         </div>
         <div className="border-b border-line bg-surface">
-          <nav aria-label={t("web.header.departments")} className="container-page relative flex h-11 items-center gap-1">
+          <nav
+            aria-label={t("web.header.departments")}
+            className="container-page relative flex h-11 items-center gap-1"
+          >
             <ul className="flex min-w-0 scrollbar-none items-center overflow-x-auto">
               {tree.map((c, i) => (
                 <li key={c.id} className={i >= 6 ? "hidden shrink-0 xl:block" : "shrink-0"}>
@@ -119,14 +122,16 @@ export async function Header() {
               ))}
             </ul>
             <MegaMenu tree={tree}>
-              {t("web.header.more")}<span className="sr-only"> {t("web.header.moreCategories")}</span>
+              {t("web.header.more")}
+              <span className="sr-only"> {t("web.header.moreCategories")}</span>
             </MegaMenu>
             <span className="flex-1" />
             <Link
               href="/shops"
               className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-sm px-2.5 text-body-sm font-medium text-ink hover:bg-sunken"
             >
-              <Storefront size={16} aria-hidden className="hidden xl:block" /> {t("web.header.allShops")}
+              <Storefront size={16} aria-hidden className="hidden xl:block" />{" "}
+              {t("web.header.allShops")}
             </Link>
             <Link
               href="/sell"

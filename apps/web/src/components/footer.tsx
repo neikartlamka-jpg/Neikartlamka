@@ -57,7 +57,7 @@ export async function Footer() {
         <div className="container-page grid gap-10 py-10 lg:grid-cols-[minmax(0,22rem)_1fr] lg:gap-16 lg:py-14">
           <div>
             <Link href="/" aria-label={t("nav.homeLink")} className="inline-flex rounded-sm">
-              <Logo className="h-12" priority={false} />
+              <Logo className="h-12" priority={false} sizes="132px" />
             </Link>
             <p className="max-w-xs mt-3 text-body text-pretty text-ink-2">{t("footer.about")}</p>
             <h2 className="mt-5 text-body-sm font-semibold text-ink">{t("footer.contact")}</h2>

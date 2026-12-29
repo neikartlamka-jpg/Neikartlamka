@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { cn } from "@toumun/ui-web";
 
 // The full logo cut out on a transparent background and trimmed (public/brand/logo-96/192/384.webp, made from
@@ -6,22 +5,33 @@ import { cn } from "@toumun/ui-web";
 const LOGO_W = 530;
 const LOGO_H = 192;
 
-/** The complete logo, never cropped. Height comes from the class; width follows the aspect ratio. */
+/**
+ * The complete logo, never cropped. Height comes from the class; width follows the aspect ratio. `sizes` is the
+ * width it shows at (h-8 ≈ 88 px, h-10 ≈ 110 px, h-12 ≈ 132 px), so phones and laptops fetch the 17 KB file
+ * and only large, sharp screens fetch the bigger one.
+ */
 export function Logo({
   className = "h-9",
   priority = true,
+  sizes = "110px",
 }: {
   className?: string;
   priority?: boolean;
+  sizes?: string;
 }) {
   return (
-    <Image
+    // A fixed file set: next/image adds nothing here (unoptimized), and a plain <img> can carry the srcset.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
       src="/brand/logo-192.webp"
+      srcSet="/brand/logo-96.webp 265w, /brand/logo-192.webp 530w, /brand/logo-384.webp 1059w"
+      sizes={sizes}
       alt=""
       width={LOGO_W}
       height={LOGO_H}
-      unoptimized
-      priority={priority}
+      decoding="async"
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : undefined}
       className={cn("w-auto shrink-0 object-contain", className)}
     />
   );
