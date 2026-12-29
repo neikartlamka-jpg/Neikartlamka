@@ -1,7 +1,6 @@
 import Link from "@/components/link";
 import { ArrowRight } from "@phosphor-icons/react/ssr";
 import { SelvedgeStripe } from "@toumun/ui-web";
-import { ConsumerHelplineLine } from "./consumer-helpline";
 import { ContactDetails } from "./contact-details";
 import { Logo } from "./wordmark";
 import { getT } from "@/lib/prefs";
@@ -104,7 +103,6 @@ export async function Footer() {
               © {new Date().getFullYear()} NEIKart · {t("footer.place")}
             </p>
             <p>{t("footer.payments")}</p>
-            <ConsumerHelplineLine />
           </div>
         </div>
       </div>

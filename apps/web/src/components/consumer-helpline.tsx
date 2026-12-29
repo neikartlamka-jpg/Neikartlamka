@@ -9,28 +9,6 @@ export const NCH = {
   label: "consumerhelpline.gov.in",
 } as const;
 
-/** One line for the footer. */
-export async function ConsumerHelplineLine() {
-  const t = await getT();
-  return (
-    <p>
-      {t("web.footer.helplineLead")}{" "}
-      <a href={`tel:${NCH.phone}`} className="font-medium text-ink tabular-nums hover:underline">
-        {NCH.phone}
-      </a>{" "}
-      ·{" "}
-      <a
-        href={NCH.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="font-medium text-ink hover:underline"
-      >
-        {NCH.label}
-      </a>
-    </p>
-  );
-}
-
 /** The escalation path, for the help centre: us first, then the grievance officer, then the NCH. */
 export async function ConsumerHelplineCard({ className = "" }: { className?: string }) {
   const t = await getT();

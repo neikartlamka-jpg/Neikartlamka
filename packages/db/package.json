@@ -18,7 +18,8 @@
     "reset": "tsx --env-file-if-exists=../../.env src/reset.ts && pnpm migrate && pnpm seed",
     "studio": "drizzle-kit studio",
     "typecheck": "tsc -p tsconfig.json",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "demo-catalog": "tsx --env-file-if-exists=../../.env src/seed/demo-catalog.ts"
   },
   "dependencies": {
     "@toumun/domain": "workspace:*",
